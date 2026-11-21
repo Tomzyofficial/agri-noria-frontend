@@ -1,30 +1,78 @@
 "use client";
-import { useState, useEffect } from "react";
-import { Card, CardContent } from "@/components/ui/Card";
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/Button";
-import { 
-   FaTruckLoading, FaCheckCircle, FaMapMarkerAlt, FaPhoneAlt, FaBoxOpen,
-   FaWallet, FaChartLine, FaExchangeAlt, FaClock, FaArrowDown, FaArrowUp, FaCoins
-} from "react-icons/fa";
+import {
+   Truck,
+   Package,
+   CheckCircle2,
+   Clock,
+   ArrowRight,
+   ShieldCheck,
+   ShieldAlert,
+   Wallet,
+   BarChart3,
+   RefreshCw,
+   Store,
+   Sparkles,
+   Coins,
+   Lock,
+   FileText,
+   Check,
+   Eye,
+   Layers,
+} from "lucide-react";
+import { FaTruckLoading, FaWallet, FaChartLine } from "react-icons/fa";
 import { toast } from "react-toastify";
+
+const DEFAULT_INVENTORY = [
+   { id: "inv-1", name: "Certified Hybrid Maize (SeedCo SC-719)", category: "Seeds", unit: "25kg Bag", price: 45000, stock: 420, inStock: true },
+   { id: "inv-2", name: "Certified FARO 44 Paddy Rice Seeds", category: "Seeds", unit: "50kg Bag", price: 60000, stock: 280, inStock: true },
+   { id: "inv-3", name: "Indorama Granular Urea (46% Nitrogen)", category: "Fertilizer", unit: "50kg Bag", price: 65000, stock: 650, inStock: true },
+   { id: "inv-4", name: "Golden Fertilizer NPK 15:15:15 Premium", category: "Fertilizer", unit: "50kg Bag", price: 68000, stock: 520, inStock: true },
+   { id: "inv-5", name: "Heavy-Duty Rotary Tiller (18 HP Diesel)", category: "Mechanical", unit: "Unit", price: 1500000, stock: 14, inStock: true },
+   { id: "inv-6", name: "2-Row Mechanical Tractor Planter", category: "Mechanical", unit: "Unit", price: 850000, stock: 8, inStock: true },
+   { id: "inv-7", name: "Solar Submersible Water Pump Kit (2.5 HP)", category: "Irrigations", unit: "Complete System", price: 280000, stock: 26, inStock: true },
+   { id: "inv-8", name: "Precision Drip Irrigation System (1 Ha)", category: "Irrigations", unit: "Hectare Kit", price: 120000, stock: 45, inStock: true },
+   { id: "inv-9", name: "Force-Up Non-Selective Herbicide", category: "Pesticides", unit: "20L Drum", price: 35000, stock: 110, inStock: true },
+   { id: "inv-10", name: "Syngenta Broad-Spectrum Insecticide", category: "Pesticides", unit: "1L Bottle", price: 14000, stock: 320, inStock: true },
+   { id: "inv-11", name: "Hermetic Multi-Layer Storage Bags", category: "Herbicides", unit: "Pack of 10", price: 18000, stock: 400, inStock: true },
+];
 
 export default function DistributorDashboard() {
    const [inputs, setInputs] = useState([]);
    const [loading, setLoading] = useState(true);
-   const [isUpdating, setIsUpdating] = useState(null);
-   const [activeTab, setActiveTab] = useState("deliveries"); // 'deliveries', 'wallet', 'analytics'
-   
-   // Wallet & Stats states
+   const [isApproved, setIsApproved] = useState(false);
    const [walletData, setWalletData] = useState(null);
    const [statsData, setStatsData] = useState(null);
-   const [loadingWallet, setLoadingWallet] = useState(false);
-   const [loadingStats, setLoadingStats] = useState(false);
+   const [inventoryList, setInventoryList] = useState(DEFAULT_INVENTORY);
 
    useEffect(() => {
       fetchInputs();
       fetchWallet();
       fetchStats();
+      fetchSession();
    }, []);
+
+   const fetchSession = async (showToast = false) => {
+      try {
+         const res = await fetch("/api/auth/session");
+         if (res.ok) {
+            const data = await res.json();
+            const approved = data?.approval_status === "approved";
+            setIsApproved(approved);
+            if (showToast) {
+               if (approved) {
+                  toast.success("Dealership accredited and verified!");
+               } else {
+                  toast.info("Dealership is still awaiting SuperAdmin accreditation.");
+               }
+            }
+         }
+      } catch (e) {
+         console.warn("Failed to fetch session:", e);
+      }
+   };
 
    const fetchInputs = async () => {
       try {
@@ -34,14 +82,13 @@ export default function DistributorDashboard() {
             setInputs(data.data || []);
          }
       } catch (err) {
-         toast.error("Failed to load inputs");
+         console.warn("Failed to load assigned deliveries");
       } finally {
          setLoading(false);
       }
    };
 
    const fetchWallet = async () => {
-      setLoadingWallet(true);
       try {
          const res = await fetch("/api/proxy/pipeline/wallet?type=distributor");
          if (res.ok) {
@@ -49,468 +96,344 @@ export default function DistributorDashboard() {
             setWalletData(data.data || null);
          }
       } catch (err) {
-         console.error("Failed to load wallet", err);
-      } finally {
-         setLoadingWallet(false);
+         console.warn("Failed to load wallet data");
       }
    };
 
    const fetchStats = async () => {
-      setLoadingStats(true);
       try {
-         const res = await fetch("/api/proxy/pipeline/distributor/stats");
+         const res = await fetch("/api/proxy/pipeline/stats/distributor");
          if (res.ok) {
             const data = await res.json();
             setStatsData(data.data || null);
          }
       } catch (err) {
-         console.error("Failed to load stats", err);
-      } finally {
-         setLoadingStats(false);
+         console.warn("Failed to load stats data");
       }
    };
 
-   const handleUpdateStatus = async (id, status) => {
-      setIsUpdating(id);
-      try {
-         const res = await fetch(`/api/proxy/pipeline/inputs/${id}/status`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status })
-         });
-         if (res.ok) {
-            toast.success(`Input marked as ${status}`);
-            setInputs(prev => prev.map(req => req.id === id ? { ...req, items_status: status } : req));
-            
-            // Proactively refresh wallet and performance statistics
-            fetchWallet();
-            fetchStats();
-         } else {
-            toast.error("Failed to update status");
-         }
-      } catch {
-         toast.error("Network error");
-      } finally {
-         setIsUpdating(null);
-      }
-   };
-
-   // Calculate summary metrics locally as fallback
-   const pendingDeliveries = inputs.filter(r => r.items_status !== 'delivered' && r.items_status !== 'dispatched').length;
-   const activeDispatches = inputs.filter(r => r.items_status === 'dispatched').length;
-   const completedDeliveries = inputs.filter(r => r.items_status === 'delivered').length;
+   // Stats calculations
+   const totalDeliveries = inputs.length;
+   const pendingDeliveries = inputs.filter((i) => !i.dispatched && !i.delivered).length;
+   const activeDispatches = inputs.filter((i) => i.dispatched && !i.delivered).length;
+   const completedDeliveries = inputs.filter((i) => i.delivered).length;
+   const totalValueHandled = inputs.reduce((acc, curr) => acc + (Number(curr.approved_amount) || 0), 0);
 
    return (
-      <div className="space-y-8 pb-20 max-w-6xl mx-auto">
-         {/* Premium Header */}
-         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <div className="space-y-6 max-w-7xl mx-auto pb-12">
+         {/* Top Header */}
+         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
             <div>
-               <h1 className="text-3xl md:text-4xl font-black text-gray-900 dark:text-white tracking-tight">
-                  Partner <span className="text-amber-500">Portal</span>
+               <div className="flex items-center gap-2 mb-1">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-2 py-0.5 rounded-md border border-amber-200/50 dark:border-amber-800/40">
+                     Ecosystem Agro-Distribution
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-700">•</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                     Overview & Analytics
+                  </span>
+               </div>
+               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                  Partner <span className="text-amber-500">Distribution Portal</span>
                </h1>
-               <p className="text-gray-500 mt-2 font-medium">Manage and track your input distributions, performance metrics, and payouts.</p>
+               <p className="text-slate-500 dark:text-slate-400 mt-1 text-xs sm:text-sm font-medium">
+                  Operational liquidity, active logistics manifests, and certified catalog inventory overview.
+               </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+               <Button
+                  variant="outline"
+                  onClick={() => {
+                     fetchInputs();
+                     fetchWallet();
+                     fetchStats();
+                     fetchSession();
+                  }}
+                  className="rounded-2xl px-4 py-2.5 text-xs font-bold gap-2 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shadow-xs"
+               >
+                  <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                  Refresh Metrics
+               </Button>
+               <div className="px-3.5 py-2 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 text-xs font-black flex items-center gap-2 shadow-xs">
+                  <span className="relative flex h-2 w-2">
+                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
+                  Fleet Active
+               </div>
             </div>
          </div>
 
-         {/* Premium Nav Tabs */}
-         <div className="flex bg-gray-100 dark:bg-gray-800/80 p-1.5 rounded-2xl max-w-lg border border-gray-200 dark:border-gray-700/50 shadow-inner overflow-x-auto custom-horizontal-scrollbar">
-            <button
-               onClick={() => setActiveTab("deliveries")}
-               className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 cursor-pointer ${
-                  activeTab === "deliveries"
-                     ? "bg-white dark:bg-gray-900 text-amber-600 dark:text-amber-500 shadow-md scale-100"
-                     : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white"
-               }`}
-            >
-               <FaTruckLoading size={14} />
-               Deliveries
-               {pendingDeliveries + activeDispatches > 0 && (
-                  <span className="ml-1 bg-amber-500 text-white font-bold text-[10px] w-5 h-5 rounded-full flex items-center justify-center">
-                     {pendingDeliveries + activeDispatches}
-                  </span>
-               )}
-            </button>
-            <button
-               onClick={() => setActiveTab("wallet")}
-               className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 cursor-pointer ${
-                  activeTab === "wallet"
-                     ? "bg-white dark:bg-gray-900 text-amber-600 dark:text-amber-500 shadow-md scale-100"
-                     : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white"
-               }`}
-            >
-               <FaWallet size={14} />
-               My Wallet
-            </button>
-            <button
-               onClick={() => setActiveTab("analytics")}
-               className={`flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 cursor-pointer ${
-                  activeTab === "analytics"
-                     ? "bg-white dark:bg-gray-900 text-amber-600 dark:text-amber-500 shadow-md scale-100"
-                     : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white"
-               }`}
-            >
-               <FaChartLine size={14} />
-               Analytics
-            </button>
-         </div>
-
-         {/* Deliveries Tab */}
-         {activeTab === "deliveries" && (
-            <>
-               {loading ? (
-                  <div className="flex justify-center py-20">
-                     <div className="animate-spin h-10 w-10 border-4 border-amber-500 border-t-transparent rounded-full"></div>
-                  </div>
-               ) : inputs.length === 0 ? (
-                  <div className="p-20 text-center bg-gray-50 dark:bg-gray-800/20 rounded-3xl border-2 border-dashed border-gray-200 dark:border-gray-800">
-                     <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-400">
-                        <FaBoxOpen size={24} />
+         {/* WRAPPER FOR STATS & BLUR OVERLAY */}
+         <div className="relative">
+            {/* PENDING APPROVAL BLUR CARD (When !isApproved) */}
+            {!isApproved && (
+               <div className="absolute inset-0 z-20 backdrop-blur-md bg-white/75 dark:bg-slate-950/80 rounded-3xl flex items-center justify-center p-4">
+                  <div className="max-w-xl w-full p-6 sm:p-8 rounded-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border-2 border-amber-500/40 shadow-2xl shadow-amber-500/10 text-center animate-fade-in">
+                     <div className="mx-auto w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 mb-4 shadow-inner">
+                        <Clock className="w-8 h-8 animate-pulse" />
                      </div>
-                     <h3 className="text-lg font-bold text-gray-900 dark:text-white">No Deliveries Yet</h3>
-                     <p className="text-gray-500 mt-1">You have no inputs assigned for distribution at the moment.</p>
-                  </div>
-               ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                     {inputs.map((req) => (
-                        <Card key={req.id} className="border-none shadow-xl shadow-amber-500/5 dark:shadow-none overflow-hidden group bg-white dark:bg-(--card-dark) rounded-2xl relative">
-                           <CardContent className="p-0">
-                              {/* Status Header */}
-                              <div className={`p-4 flex items-center justify-between text-white ${req.items_status === 'delivered' ? 'bg-emerald-500' : req.items_status === 'dispatched' ? 'bg-blue-500' : 'bg-amber-500'}`}>
-                                 <div className="flex items-center gap-2 font-bold text-sm uppercase tracking-wider">
-                                    {req.items_status === 'delivered' ? <FaCheckCircle /> : req.items_status === 'dispatched' ? <FaTruckLoading /> : <FaBoxOpen />}
-                                    {req.items_status || "Pending Dispatch"}
-                                 </div>
-                                 <div className="text-xs font-medium opacity-90">
-                                    {new Date(req.created_at).toLocaleDateString()}
-                                 </div>
-                              </div>
 
-                              {/* Content */}
-                              <div className="p-6 space-y-4">
-                                 <div className="flex justify-between items-start border-b border-gray-100 dark:border-gray-800 pb-4">
-                                    <div>
-                                       <h3 className="font-bold text-lg text-gray-900 dark:text-white">
-                                          {req.farmer_fname} {req.farmer_lname}
-                                          {req.is_cluster_request && (
-                                             <span className="ml-2 inline-flex items-center text-[9px] bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full uppercase tracking-widest font-black align-middle">
-                                                Cluster
-                                             </span>
-                                          )}
-                                       </h3>
-                                       <p className="text-sm text-gray-500 flex items-center gap-1 mt-1">
-                                          <FaMapMarkerAlt className="text-amber-500" /> {req.region || "Unknown Region"}
-                                       </p>
-                                    </div>
-                                    <a href={`tel:${req.farmer_phone}`} className="w-10 h-10 rounded-full bg-green-50 dark:bg-green-950/20 text-green-600 flex items-center justify-center hover:bg-green-100 transition">
-                                       <FaPhoneAlt size={14} />
-                                    </a>
-                                 </div>
+                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 mb-3">
+                        <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                        Accreditation Under SuperAdmin Review
+                     </span>
 
-                                 <div className="grid grid-cols-2 gap-4 bg-gray-50 dark:bg-gray-800/50 p-4 rounded-xl">
-                                    <div className="col-span-2">
-                                       <p className="text-[10px] text-gray-500 font-black uppercase tracking-widest mb-2">Assigned Materials</p>
-                                       <div className="flex flex-wrap gap-1">
-                                          {(Array.isArray(req.input_items) ? req.input_items : []).map((it, idx) => (
-                                             <span key={idx} className="bg-white dark:bg-gray-800 px-2 py-1 rounded-md text-[10px] font-bold border border-gray-100 dark:border-gray-700 shadow-sm">
-                                                {typeof it === 'object' && it !== null ? `${it.name || 'Item'} (${it.quantity || 1} ${it.unit || 'pcs'})` : it}
-                                             </span>
-                                          ))}
-                                          {(req.input_items || []).length === 0 && <span className="text-xs italic text-gray-400">No items listed</span>}
-                                       </div>
-                                    </div>
-                                    <div className="pt-2">
-                                       <p className="text-xs text-gray-500 font-medium uppercase">Value</p>
-                                       <p className="font-bold text-gray-900 dark:text-white mt-1">₦{parseFloat(req.total_value || req.total_amount || 0).toLocaleString()}</p>
-                                    </div>
-                                    <div className="pt-2">
-                                       <p className="text-xs text-gray-500 font-medium uppercase">Farm Size</p>
-                                       <p className="font-bold text-gray-900 dark:text-white mt-1">{parseFloat(req.farm_size_hectares || 0).toFixed(1)} Ha</p>
-                                    </div>
-                                 </div>
+                     <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                        Distributor Dashboard Locked
+                     </h3>
 
-                                 {/* Actions */}
-                                 {req.items_status !== 'delivered' && (
-                                    <div className="pt-2 flex gap-3">
-                                       {req.items_status !== 'dispatched' && (
-                                          <Button 
-                                             onClick={() => handleUpdateStatus(req.id, 'dispatched')} 
-                                             disabled={isUpdating === req.id}
-                                             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl cursor-pointer shadow-lg shadow-blue-200 dark:shadow-none"
-                                          >
-                                             Mark Dispatched
-                                          </Button>
-                                       )}
-                                       <Button 
-                                          onClick={() => handleUpdateStatus(req.id, 'delivered')} 
-                                          disabled={isUpdating === req.id}
-                                          className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl cursor-pointer shadow-lg shadow-emerald-200 dark:shadow-none"
-                                       >
-                                          Mark Delivered
-                                       </Button>
-                                    </div>
-                                 )}
-                              </div>
-                           </CardContent>
-                        </Card>
-                     ))}
-                  </div>
-               )}
-            </>
-         )}
+                     <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
+                        Welcome to Agri-Noria Supply! Your enterprise details, storage facility, and product catalog have been registered and are currently pending review by Platform Administration.
+                     </p>
 
-         {/* Wallet Tab */}
-         {activeTab === "wallet" && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-               {/* Left Column: Glassmorphic Debit Card & Withdrawal Options */}
-               <div className="lg:col-span-1 space-y-6">
-                  {loadingWallet ? (
-                     <div className="h-48 w-full bg-gray-100 dark:bg-gray-800 rounded-3xl animate-pulse"></div>
-                  ) : (
-                     <div className="bg-gradient-to-br from-amber-600 via-amber-500 to-amber-700 text-white p-8 rounded-3xl shadow-2xl relative overflow-hidden transition-all duration-300 hover:scale-[1.02]">
-                        {/* Chip & Logo details */}
-                        <div className="absolute top-0 right-0 w-36 h-36 bg-white/10 rounded-full -mr-12 -mt-12" />
-                        <div className="flex justify-between items-start mb-12">
-                           <div>
-                              <p className="text-[10px] uppercase tracking-widest font-black opacity-80">DISTRIBUTOR LEDGER</p>
-                              <h4 className="text-sm font-bold mt-1">AgriNoria Pay</h4>
-                           </div>
-                           <FaCoins size={28} className="text-amber-100" />
+                     <div className="my-5 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 text-left space-y-2.5 text-xs">
+                        <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300 font-bold">
+                           <Lock className="w-4 h-4 text-amber-500 shrink-0" />
+                           <span>Input material allocations & delivery manifests are locked</span>
                         </div>
-                        <div className="space-y-1">
-                           <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">Current Balance</p>
-                           <h2 className="text-3xl font-black tracking-tight">
-                              ₦{(walletData?.wallet?.balance ? parseFloat(walletData.wallet.balance) : 0.00).toLocaleString()}
-                           </h2>
+                        <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300 font-bold">
+                           <Lock className="w-4 h-4 text-amber-500 shrink-0" />
+                           <span>Order dispatch & 2-way handover confirmations disabled</span>
                         </div>
-                        <div className="mt-10 flex justify-between items-end border-t border-white/20 pt-4">
-                           <div>
-                              <p className="text-[9px] uppercase tracking-widest opacity-60">Wallet Address ID</p>
-                              <p className="text-xs font-mono font-bold mt-0.5 opacity-90">
-                                 {walletData?.wallet?.id ? `${walletData.wallet.id.slice(0,8)}...${walletData.wallet.id.slice(-6)}` : "Not Found"}
-                              </p>
-                           </div>
-                           <div className="text-right">
-                              <p className="text-[9px] uppercase tracking-widest opacity-60">Status</p>
-                              <span className="inline-flex px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-black uppercase tracking-wider mt-0.5">
-                                 {walletData?.wallet?.status || "Active"}
-                              </span>
-                           </div>
+                        <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300 font-bold">
+                           <Lock className="w-4 h-4 text-amber-500 shrink-0" />
+                           <span>Escrow payout release restricted to accredited distributors</span>
                         </div>
                      </div>
-                  )}
 
-                  {/* Operational Notes */}
-                  <div className="p-6 bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800 rounded-3xl space-y-3">
-                     <div className="flex items-center gap-2 text-amber-800 dark:text-amber-400 font-bold uppercase tracking-widest text-xs">
-                        <FaCoins /> Wallet Operations
+                     <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                        <Link
+                           href="/ecosystem/distributor/onboarding"
+                           className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-600/25 transition cursor-pointer"
+                        >
+                           <FileText className="w-4 h-4" />
+                           <span>View Submitted Dossier</span>
+                           <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+
+                        <Button
+                           variant="outline"
+                           onClick={() => fetchSession(true)}
+                           className="w-full sm:w-auto px-5 py-2.5 rounded-xl border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                           <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                           <span>Check Approval Status</span>
+                        </Button>
                      </div>
-                     <p className="text-xs text-amber-900/80 dark:text-amber-300 leading-relaxed font-medium">
-                        This wallet displays live, authorized payout disbursements sent by program financial directors. Funds will be directly settled upon successful verification.
+                  </div>
+               </div>
+            )}
+
+            {/* DASHBOARD STATS CONTENT (Blurred if unapproved) */}
+            <div className={`space-y-6 ${!isApproved ? "filter blur-sm select-none pointer-events-none transition-all duration-300 opacity-60" : ""}`}>
+               {/* 5 Top Stats Cards */}
+               <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+                  <div className="p-4 rounded-2xl border border-blue-500/25 bg-blue-500/5 bg-white dark:bg-slate-900/90 shadow-xs">
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                           Awaiting Dispatch
+                        </span>
+                        <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600">
+                           <Package className="w-4 h-4" />
+                        </div>
+                     </div>
+                     <p className="text-2xl font-black text-slate-900 dark:text-white">{pendingDeliveries}</p>
+                     <p className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5">
+                        Preparing at warehouse
+                     </p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl border border-amber-500/25 bg-amber-500/5 bg-white dark:bg-slate-900/90 shadow-xs">
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                           Active In-Transit
+                        </span>
+                        <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600">
+                           <Truck className="w-4 h-4" />
+                        </div>
+                     </div>
+                     <p className="text-2xl font-black text-slate-900 dark:text-white">{activeDispatches}</p>
+                     <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5">
+                        En route to cluster
+                     </p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 bg-white dark:bg-slate-900/90 shadow-xs">
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                           Completed
+                        </span>
+                        <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
+                           <CheckCircle2 className="w-4 h-4" />
+                        </div>
+                     </div>
+                     <p className="text-2xl font-black text-slate-900 dark:text-white">{completedDeliveries}</p>
+                     <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                        Farm gate verified
+                     </p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl border border-purple-500/25 bg-purple-500/5 bg-white dark:bg-slate-900/90 shadow-xs">
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                           Total Value
+                        </span>
+                        <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950 text-purple-600">
+                           <Coins className="w-4 h-4" />
+                        </div>
+                     </div>
+                     <p className="text-xl font-black text-slate-900 dark:text-white">
+                        ₦{(totalValueHandled / 1000000).toFixed(1)}M
+                     </p>
+                     <p className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 mt-0.5">
+                        Cumulative orders
+                     </p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl border border-teal-500/25 bg-teal-500/5 bg-white dark:bg-slate-900/90 shadow-xs">
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                           Stock Catalog
+                        </span>
+                        <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600">
+                           <Store className="w-4 h-4" />
+                        </div>
+                     </div>
+                     <p className="text-2xl font-black text-slate-900 dark:text-white">
+                        {inventoryList.filter((i) => i.inStock).length}
+                     </p>
+                     <p className="text-[11px] font-semibold text-teal-600 dark:text-teal-400 mt-0.5">
+                        Available in catalog
                      </p>
                   </div>
                </div>
 
-               {/* Right Column: Ledger / Transaction History */}
-               <div className="lg:col-span-2 space-y-6">
-                  <Card className="border-none shadow-xl bg-white dark:bg-gray-950 rounded-3xl overflow-hidden">
-                     <div className="p-6 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/20">
-                        <div>
-                           <h3 className="font-black text-lg text-gray-900 dark:text-white">Ecosystem Ledger</h3>
-                           <p className="text-xs text-gray-500 mt-0.5">Complete payout and credit transaction history</p>
-                        </div>
-                        <span className="px-3 py-1 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 text-[10px] font-black rounded-full uppercase tracking-wider">
-                           {(walletData?.transactions || []).length} Records
+               {/* Quick Action Navigation Strip to New Orders Menu */}
+               <div className="p-6 rounded-3xl bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-amber-500/5 border border-amber-500/25 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                     <div className="flex items-center gap-2">
+                        <span className="p-1.5 rounded-xl bg-amber-500 text-white shadow-xs">
+                           <Truck className="w-4 h-4" />
+                        </span>
+                        <h3 className="font-black text-base text-slate-900 dark:text-white">
+                           Assigned Delivery Manifests & Order Actions
+                        </h3>
+                     </div>
+                     <p className="text-xs text-slate-500 dark:text-slate-400 max-w-2xl font-medium">
+                        View input orders assigned to your hub by Finance, generate waybills, dispatch transport to clusters, and perform 2-way receipt verifications.
+                     </p>
+                  </div>
+                  <Link
+                     href="/ecosystem/distributor/orders"
+                     className="px-5 py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-amber-600/25 transition cursor-pointer shrink-0"
+                  >
+                     <span>Go to Deliveries & Orders</span>
+                     <ArrowRight className="w-4 h-4" />
+                  </Link>
+               </div>
+
+               {/* 3 Detail Cards (Operational Performance, Stock Distribution, Escrow Treasury) */}
+               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  {/* Card 1: Logistics Performance */}
+                  <div className="p-5 rounded-3xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
+                     <div className="flex items-center justify-between">
+                        <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                           <FaTruckLoading className="w-4 h-4 text-amber-500" />
+                           Logistics Performance
+                        </h4>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+                           Live
                         </span>
                      </div>
-                     <CardContent className="p-0">
-                        {loadingWallet ? (
-                           <div className="space-y-4 p-6">
-                              {[1, 2, 3].map(i => (
-                                 <div key={i} className="h-14 bg-gray-100 dark:bg-gray-800 rounded-2xl animate-pulse" />
-                              ))}
-                           </div>
-                        ) : (walletData?.transactions || []).length === 0 ? (
-                           <div className="text-center py-20">
-                              <FaExchangeAlt size={36} className="text-gray-300 dark:text-gray-700 mx-auto mb-3" />
-                              <p className="text-sm font-bold text-gray-400 uppercase tracking-widest italic">No transactions recorded yet</p>
-                           </div>
-                        ) : (
-                           <div className="divide-y divide-gray-100 dark:divide-gray-800">
-                              {(walletData.transactions).map((tx) => (
-                                 <div key={tx.id} className="p-5 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-gray-900/30 transition-colors">
-                                    <div className="flex items-center gap-4">
-                                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                                          tx.type === 'credit' || tx.type === 'deposit'
-                                             ? "bg-green-50 dark:bg-green-950/20 text-green-600"
-                                             : "bg-red-50 dark:bg-red-950/20 text-red-600"
-                                       }`}>
-                                          {tx.type === 'credit' || tx.type === 'deposit' ? <FaArrowDown size={14} /> : <FaArrowUp size={14} />}
-                                       </div>
-                                       <div>
-                                          <p className="font-bold text-sm text-gray-900 dark:text-white capitalize">{tx.description || tx.type}</p>
-                                          <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5 flex items-center gap-1">
-                                             <FaClock size={8} /> {new Date(tx.created_at).toLocaleDateString()} at {new Date(tx.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                                          </p>
-                                       </div>
-                                    </div>
-                                    <div className="text-right">
-                                       <p className={`font-black text-base ${
-                                          tx.type === 'credit' || tx.type === 'deposit' ? "text-green-600" : "text-red-600"
-                                       }`}>
-                                          {tx.type === 'credit' || tx.type === 'deposit' ? "+" : "-"}₦{parseFloat(tx.amount).toLocaleString()}
-                                       </p>
-                                       <span className="inline-flex text-[9px] font-black uppercase bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full text-gray-500 mt-1">
-                                          {tx.status || "Completed"}
-                                       </span>
-                                    </div>
-                                 </div>
-                              ))}
-                           </div>
-                        )}
-                     </CardContent>
-                  </Card>
-               </div>
-            </div>
-         )}
-
-         {/* Analytics Tab */}
-         {activeTab === "analytics" && (
-            <div className="space-y-8">
-               {/* Metrics Stats Grid */}
-               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                  {[
-                     { 
-                        label: "Total Assigned", 
-                        value: statsData?.summary?.total_assigned ?? completedDeliveries + activeDispatches + pendingDeliveries, 
-                        icon: <FaBoxOpen />, 
-                        color: "blue" 
-                     },
-                     { 
-                        label: "Delivered Items", 
-                        value: statsData?.summary?.total_delivered ?? completedDeliveries, 
-                        icon: <FaCheckCircle />, 
-                        color: "emerald" 
-                     },
-                     { 
-                        label: "Estimated Earnings", 
-                        value: `₦${(statsData?.summary?.estimated_earnings ?? 0).toLocaleString()}`, 
-                        icon: <FaCoins />, 
-                        color: "amber" 
-                     },
-                     { 
-                        label: "Active In-Transit", 
-                        value: statsData?.summary?.total_dispatched ?? activeDispatches, 
-                        icon: <FaTruckLoading />, 
-                        color: "purple" 
-                     }
-                  ].map((metric, i) => (
-                     <Card key={i} className="border-none shadow-sm bg-white dark:bg-gray-950 overflow-hidden relative group">
-                        <div className={`absolute top-0 left-0 w-1.5 h-full bg-${metric.color}-500`} />
-                        <CardContent className="p-5">
-                           <div className={`w-9 h-9 rounded-xl bg-${metric.color}-50 dark:bg-${metric.color}-950/20 text-${metric.color}-600 flex items-center justify-center mb-3`}>
-                              {metric.icon}
-                           </div>
-                           <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">{metric.label}</p>
-                           <p className="text-2xl font-black mt-0.5 text-gray-900 dark:text-white">{metric.value}</p>
-                           <p className="text-[9px] text-gray-400 mt-1 uppercase font-bold tracking-tighter">Live DB Aggregate</p>
-                        </CardContent>
-                     </Card>
-                  ))}
-               </div>
-
-               {/* Second Section: Progress & Breakdown Charts */}
-               <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                  {/* Performance Rate */}
-                  <Card className="border-none shadow-xl bg-white dark:bg-gray-950 p-8 rounded-3xl flex flex-col justify-between">
-                     <div>
-                        <h3 className="font-black text-lg text-gray-900 dark:text-white">Delivery Performance</h3>
-                        <p className="text-xs text-gray-500 mt-0.5">Success metrics of assigned farm inputs</p>
-                     </div>
-                     
-                     <div className="py-8 flex flex-col items-center justify-center">
-                        <div className="relative w-36 h-36 flex items-center justify-center bg-gray-50 dark:bg-gray-900/50 rounded-full border-8 border-gray-100 dark:border-gray-800">
-                           <div className="text-center">
-                              <h2 className="text-3xl font-black text-gray-900 dark:text-white">
-                                 {statsData?.summary?.total_assigned 
-                                    ? ((statsData.summary.total_delivered / statsData.summary.total_assigned) * 100).toFixed(0)
-                                    : inputs.length > 0 
-                                       ? ((completedDeliveries / inputs.length) * 100).toFixed(0)
-                                       : 100
-                                 }%
-                              </h2>
-                              <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider mt-1">Success Rate</p>
-                           </div>
-                        </div>
-                     </div>
-
                      <div className="space-y-3">
-                        <div className="flex justify-between items-center text-xs">
-                           <span className="text-gray-500 font-medium">Value of Goods Handled</span>
-                           <span className="font-black text-gray-900 dark:text-white">
-                              ₦{(statsData?.summary?.total_value_handled ?? 0).toLocaleString()}
-                           </span>
+                        <div>
+                           <div className="flex justify-between text-xs mb-1 font-bold">
+                              <span className="text-slate-500">Fulfillment Completion</span>
+                              <span className="text-emerald-600">
+                                 {totalDeliveries > 0 ? Math.round((completedDeliveries / totalDeliveries) * 100) : 0}%
+                              </span>
+                           </div>
+                           <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                              <div
+                                 className="h-full bg-emerald-500 rounded-full"
+                                 style={{
+                                    width: `${totalDeliveries > 0 ? (completedDeliveries / totalDeliveries) * 100 : 0}%`,
+                                 }}
+                              />
+                           </div>
                         </div>
-                        <div className="w-full bg-gray-100 dark:bg-gray-800 h-2 rounded-full overflow-hidden">
-                           <div 
-                              className="bg-amber-500 h-full rounded-full transition-all duration-500"
-                              style={{ 
-                                 width: `${statsData?.summary?.total_assigned 
-                                    ? ((statsData.summary.total_delivered / statsData.summary.total_assigned) * 100).toFixed(0) 
-                                    : inputs.length > 0
-                                       ? ((completedDeliveries / inputs.length) * 100).toFixed(0)
-                                       : 100
-                                 }%` 
-                              }}
-                           />
-                        </div>
-                     </div>
-                  </Card>
 
-                  {/* Monthly Timeline Records */}
-                  <Card className="lg:col-span-2 border-none shadow-xl bg-white dark:bg-gray-950 rounded-3xl overflow-hidden">
-                     <div className="p-6 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/20">
-                        <h3 className="font-black text-lg text-gray-900 dark:text-white">Performance Timeline</h3>
-                        <p className="text-xs text-gray-500 mt-0.5">Completed input requests compiled by period</p>
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-center">
+                           <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                              <p className="text-[10px] text-slate-400 font-bold uppercase">In Transit</p>
+                              <p className="text-base font-black text-slate-900 dark:text-white mt-0.5">{activeDispatches}</p>
+                           </div>
+                           <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                              <p className="text-[10px] text-slate-400 font-bold uppercase">Pending Prep</p>
+                              <p className="text-base font-black text-slate-900 dark:text-white mt-0.5">{pendingDeliveries}</p>
+                           </div>
+                        </div>
                      </div>
-                     <CardContent className="p-0">
-                        {loadingStats ? (
-                           <div className="space-y-4 p-6">
-                              {[1, 2].map(i => (
-                                 <div key={i} className="h-14 bg-gray-100 dark:bg-gray-800 rounded-2xl animate-pulse" />
-                              ))}
-                           </div>
-                        ) : (!statsData?.history || statsData.history.length === 0) ? (
-                           <div className="text-center py-20">
-                              <FaChartLine size={36} className="text-gray-300 dark:text-gray-700 mx-auto mb-3" />
-                              <p className="text-sm font-bold text-gray-400 uppercase tracking-widest italic">No timeline data available yet</p>
-                           </div>
-                        ) : (
-                           <div className="overflow-x-auto">
-                              <table className="w-full text-left">
-                                 <thead>
-                                    <tr className="border-b border-gray-100 dark:border-gray-800">
-                                       {["Period", "Completed Count", "Tonnage/Assigned Value"].map(h => (
-                                          <th key={h} className="p-4 text-[9px] font-black text-gray-400 uppercase tracking-widest">{h}</th>
-                                       ))}
-                                    </tr>
-                                 </thead>
-                                 <tbody>
-                                    {statsData.history.map((row, i) => (
-                                       <tr key={i} className="border-b border-gray-50 dark:border-gray-900 last:border-0 hover:bg-gray-50/50 dark:hover:bg-gray-900/30 transition-colors">
-                                          <td className="p-4 font-bold text-sm text-gray-900 dark:text-white">{row.period}</td>
-                                          <td className="p-4 font-bold text-sm text-emerald-600">{row.count} Deliveries</td>
-                                          <td className="p-4 font-black text-sm text-gray-900 dark:text-white">₦{parseFloat(row.value).toLocaleString()}</td>
-                                       </tr>
-                                    ))}
-                                 </tbody>
-                              </table>
-                           </div>
-                        )}
-                     </CardContent>
-                  </Card>
+                  </div>
+
+                  {/* Card 2: Catalog Breakdown */}
+                  <div className="p-5 rounded-3xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
+                     <div className="flex items-center justify-between">
+                        <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                           <Store className="w-4 h-4 text-teal-500" />
+                           Catalog Breakdown
+                        </h4>
+                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400">
+                           {inventoryList.length} SKUs
+                        </span>
+                     </div>
+                     <div className="space-y-2">
+                        {["Fertilizer", "Seeds", "Mechanical", "Irrigations", "Pesticides"].map((cat) => {
+                           const count = inventoryList.filter((i) => i.category === cat).length;
+                           return (
+                              <div key={cat} className="flex items-center justify-between text-xs py-1 border-b border-slate-100 dark:border-slate-800/50 last:border-0">
+                                 <span className="font-semibold text-slate-600 dark:text-slate-400">{cat}</span>
+                                 <span className="font-black text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-[11px]">
+                                    {count} products
+                                 </span>
+                              </div>
+                           );
+                        })}
+                     </div>
+                  </div>
+
+                  {/* Card 3: Escrow & Wallet Glance */}
+                  <div className="p-5 rounded-3xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
+                     <div className="flex items-center justify-between">
+                        <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                           <FaWallet className="w-4 h-4 text-purple-500" />
+                           Escrow & Wallet
+                        </h4>
+                        <Link
+                           href="/ecosystem/distributor/wallet"
+                           className="text-[11px] font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1"
+                        >
+                           <span>Wallet</span>
+                           <ArrowRight className="w-3 h-3" />
+                        </Link>
+                     </div>
+                     <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 text-white space-y-2">
+                        <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                           Guaranteed in Escrow
+                        </p>
+                        <p className="text-2xl font-black text-amber-400">
+                           ₦{totalValueHandled.toLocaleString()}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                           Released to payout balance upon 2-way verified destination receipt.
+                        </p>
+                     </div>
+                  </div>
                </div>
             </div>
-         )}
+         </div>
       </div>
    );
 }
