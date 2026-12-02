@@ -2,7 +2,6 @@ import DroneListingHeader from "./DroneListingHeader";
 import DroneImageGallery from "./DroneImageGallery";
 import DroneListingDescription from "./DroneListingDescription";
 import DroneSpecTable from "./DroneSpecTable";
-// import AddToCartPanel from "./AddToCartPanel";
 import { ProductCartActions } from "./ProductCartActions";
 
 export default function DroneListingSale({ listing }) {
@@ -16,7 +15,6 @@ export default function DroneListingSale({ listing }) {
          </div>
 
          <aside className="lg:sticky lg:top-6 lg:self-start col-span-2">
-            {/* <AddToCartPanel listing={listing} /> */}
             <ProductCartActions listing={listing} />
          </aside>
       </article>

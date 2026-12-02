@@ -29,6 +29,10 @@ export function ProductCartActions({ listing }) {
    const itemInCart = !!cartItem;
    const itemQuantity = cartItem?.quantity || 0;
 
+   // console.log("item in cart", itemInCart, "item quantity", itemQuantity, "cart item", cartItem);
+   // console.log("listing", listing);
+   // console.log("cart", cart);
+
    if (loading) {
       return (
          <div className="bg-white dark:bg-(--card-dark) shadow-md rounded-md p-4">

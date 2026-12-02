@@ -146,7 +146,7 @@ export async function buyerRegisterBridge(credentials) {
          maxAge: 24 * 60 * 60,
       });
 
-      return { success: true, buyerId: data.token.buyer_id };
+      return { success: true, buyerId: data.buyerId };
    } catch (error) {
       console.error("BuyerRegisterBridge error:", error);
       return { success: false, error: error?.message || "Internal server error. Try again later." };

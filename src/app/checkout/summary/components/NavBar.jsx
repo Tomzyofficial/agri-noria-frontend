@@ -7,6 +7,7 @@ import { FaArrowsRotate } from "react-icons/fa6";
 import Link from "next/link";
 import { X, Menu } from "lucide-react";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 
 export default function NavBar() {
    const [menuOpen, setMenuOpen] = useState(false);
@@ -52,8 +53,9 @@ export default function NavBar() {
       <header className="flex items-center justify-between px-4 py-3 border border-stone-200 m-2 rounded-full bg-(--gray-color) text-(--foreground) dark:bg-(--card-dark) dark:border-(--card-dark)">
          <div>
             <Link href="/" className="flex items-center gap-2">
-               <Wheat className="h-8 w-8 text-(--greenish-color)" />
-               <h1 className="text-2xl font-bold text-foreground">AgriConnect</h1>
+               <div className="w-15 h-15">
+                  <Image src="/favicon.ico" alt="Logo image GreenOria Holdings" width={200} height={200} />
+               </div>
             </Link>
          </div>
 

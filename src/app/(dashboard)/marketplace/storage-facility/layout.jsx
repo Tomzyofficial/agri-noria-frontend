@@ -96,7 +96,7 @@ export default function DashboardLayout({ children }) {
             toast.error("Signout failed. Try again.");
             return;
          }
-         window.location.href = "/";
+         location.href = "/";
       } catch (error) {
          toast.error("Signout failed");
       }

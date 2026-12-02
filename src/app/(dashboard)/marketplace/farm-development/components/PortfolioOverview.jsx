@@ -53,11 +53,11 @@ export default function PortfolioOverview() {
                <p className="text-muted-foreground mt-1">Showcase your completed agricultural development projects.</p>
             </div>
 
-            <Link href="/marketplace/farm-development/portfolio/create">
-               <Button className="bg-(--greenish-color) text-white dark:text-gray-200 hover:bg-(--darker-green-color) transition transition-background text-sm py-2 px-2 rounded flex items-center gap-2">
+            <Link href="/marketplace/farm-development/portfolio/create" className="bg-(--greenish-color) text-white dark:text-gray-200 hover:bg-(--darker-green-color) transition transition-background text-sm py-2 px-2 rounded flex items-center gap-2">
+               <span>
                   <Plus size={12} />
-                  Add Portfolio
-               </Button>
+               </span>
+               Add Portfolio
             </Link>
          </div>
 
