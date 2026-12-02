@@ -15,48 +15,64 @@ export default function ClusterChat({ clusterId }) {
 
    useEffect(() => {
       if (!clusterId) return;
+      let isMounted = true;
 
-      const initChat = async () => {
+      const fetchHistory = async (isInitial = false) => {
          try {
-            // Fetch current user
-            const userRes = await fetch("/api/proxy/auth/verify-vendor");
-            if (userRes.ok) {
-               const u = await userRes.json();
-               if (u.authenticated) setCurrentUser({ ...u, id: u.userId });
+            if (isInitial) {
+               const userRes = await fetch("/api/proxy/auth/verify-vendor");
+               if (userRes.ok) {
+                  const u = await userRes.json();
+                  if (u.authenticated && isMounted) setCurrentUser({ ...u, id: u.userId || u.id });
+               }
             }
-
-            // Fetch initial chat history
             const res = await fetch(`/api/proxy/pipeline/clusters/${clusterId}/chats`);
             if (res.ok) {
                const json = await res.json();
-               if (json.success) setMessages(json.data || []);
+               if (json.success && isMounted) {
+                  setMessages(json.data || []);
+               }
             }
          } catch (err) {
-            console.error("Failed to init chat:", err);
+            if (isInitial) console.error("Failed to fetch cluster chat:", err);
          } finally {
-            setLoading(false);
-            scrollToBottom();
+            if (isInitial && isMounted) {
+               setLoading(false);
+               scrollToBottom();
+            }
          }
       };
 
-      initChat();
+      fetchHistory(true);
+      const pollTimer = setInterval(() => fetchHistory(false), 4000);
 
-      // Setup Socket.io connection
-      const socketInstance = io(process.env.NEXT_PUBLIC_BACKEND_URL || "https://agri-noria-backend.onrender.com");
-      setSocket(socketInstance);
+      // Optional Socket.io live updates when backend URL is configured
+      let socketInstance = null;
+      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
+      if (backendUrl) {
+         socketInstance = io(backendUrl);
+         setSocket(socketInstance);
 
-      socketInstance.on("connect", () => {
-         socketInstance.emit("join_cluster", clusterId);
-      });
+         socketInstance.on("connect", () => {
+            socketInstance.emit("join_cluster", clusterId);
+         });
 
-      socketInstance.on("new_message", (message) => {
-         setMessages((prev) => [...prev, message]);
-         scrollToBottom();
-      });
+         socketInstance.on("new_message", (message) => {
+            setMessages((prev) => {
+               if (message?.id && prev.some((m) => m.id === message.id)) return prev;
+               return [...prev, message];
+            });
+            scrollToBottom();
+         });
+      }
 
       return () => {
-         socketInstance.emit("leave_cluster", clusterId);
-         socketInstance.disconnect();
+         isMounted = false;
+         clearInterval(pollTimer);
+         if (socketInstance) {
+            socketInstance.emit("leave_cluster", clusterId);
+            socketInstance.disconnect();
+         }
       };
    }, [clusterId]);
 
@@ -81,8 +97,30 @@ export default function ClusterChat({ clusterId }) {
          });
 
          if (res.ok) {
+            const json = await res.json().catch(() => ({}));
+            const saved = json?.data;
             setNewMessage("");
-            // The message will be broadcasted back via socket, so we don't need to manually append it here unless we want optimistic UI updates.
+            if (saved) {
+               setMessages((prev) => {
+                  if (saved.id && prev.some((m) => m.id === saved.id)) return prev;
+                  return [
+                     ...prev,
+                     {
+                        ...saved,
+                        sender_fname: saved.sender_fname || currentUser.fname || "You",
+                        sender_lname: saved.sender_lname || currentUser.lname || "",
+                        sender_role: saved.sender_role || currentUser.role || "",
+                     },
+                  ];
+               });
+            } else {
+               const listRes = await fetch(`/api/proxy/pipeline/clusters/${clusterId}/chats`);
+               if (listRes.ok) {
+                  const listJson = await listRes.json();
+                  if (listJson.success) setMessages(listJson.data || []);
+               }
+            }
+            scrollToBottom();
          } else {
             toast.error("Failed to send message");
          }

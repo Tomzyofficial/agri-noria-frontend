@@ -20,6 +20,9 @@ export default function ProgrammeMonitoringPage() {
    const [selectedOfficerToAssign, setSelectedOfficerToAssign] = useState(null);
    const [isAssigning, setIsAssigning] = useState(false);
    const [isRemovingId, setIsRemovingId] = useState(null);
+   const [reviewingReportId, setReviewingReportId] = useState(null);
+   const [rejectingReport, setRejectingReport] = useState(null);
+   const [rejectionReason, setRejectionReason] = useState("");
    const [activeViewTab, setActiveViewTab] = useState("officers"); // "officers" | "farmers" | "reports"
 
    // 0. Fetch user session to identify Program Director
@@ -98,6 +101,7 @@ export default function ProgrammeMonitoringPage() {
    const {
       data: fieldReportsRes,
       isLoading: loadingFieldReports,
+      mutate: mutateFieldReports,
    } = useSWR(
       currentProgram ? `/api/proxy/programs/${currentProgram.id}/field-reports` : null,
       fetcher,
@@ -138,6 +142,35 @@ export default function ProgrammeMonitoringPage() {
          toast.error("Network error while assigning officer");
       } finally {
          setIsAssigning(false);
+      }
+   };
+
+   const handleReviewInspection = async (reportId, action, reason = "") => {
+      if (!currentProgram) return;
+      if (action === "reject" && !reason.trim()) {
+         toast.error("Please enter a reason for rejecting this inspection report.");
+         return;
+      }
+      setReviewingReportId(reportId);
+      try {
+         const res = await fetch(`/api/proxy/programs/${currentProgram.id}/field-reports/${reportId}/review`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, reason }),
+         });
+         const json = await res.json();
+         if (res.ok && json.success) {
+            toast.success(json.message || `Inspection report ${action === "approve" ? "approved" : "rejected"}.`);
+            setRejectingReport(null);
+            setRejectionReason("");
+            await mutateFieldReports();
+         } else {
+            toast.error(json.error || "Failed to update inspection report");
+         }
+      } catch {
+         toast.error("Network error while reviewing inspection report");
+      } finally {
+         setReviewingReportId(null);
       }
    };
 
@@ -676,10 +709,15 @@ export default function ProgrammeMonitoringPage() {
                                              <th className="p-3">Notes / Findings</th>
                                              <th className="p-3">GPS / Evidence</th>
                                              <th className="p-3">Date</th>
+                                             <th className="p-3 text-right">Actions</th>
                                           </tr>
                                        </thead>
                                        <tbody className="divide-y divide-gray-100 dark:divide-gray-800 font-medium">
-                                          {programInspections.map((rep) => (
+                                          {programInspections.map((rep) => {
+                                             const stLower = (rep.status || "pending").toLowerCase();
+                                             const isApprovedRep = ["verified", "approved", "pass"].includes(stLower);
+                                             const isRejectedRep = ["rejected", "failed", "fail"].includes(stLower);
+                                             return (
                                              <tr key={rep.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
                                                 <td className="p-3">
                                                    <p className="font-bold text-gray-900 dark:text-white">{rep.officer_name || "Field Officer"}</p>
@@ -691,14 +729,19 @@ export default function ProgrammeMonitoringPage() {
                                                 </td>
                                                 <td className="p-3">
                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                                      ["verified", "approved", "pass"].includes((rep.status || "").toLowerCase())
+                                                      isApprovedRep
                                                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
-                                                         : ["rejected", "failed", "fail"].includes((rep.status || "").toLowerCase())
+                                                         : isRejectedRep
                                                          ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"
                                                          : "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
                                                    }`}>
                                                       {rep.status || "Pending"}
                                                    </span>
+                                                   {rep.rejection_reason && (
+                                                      <p className="text-[10px] text-red-500 mt-1 max-w-[180px]" title={rep.rejection_reason}>
+                                                         Reason: {rep.rejection_reason}
+                                                      </p>
+                                                   )}
                                                 </td>
                                                 <td className="p-3 max-w-xs">
                                                    <p className="text-gray-600 dark:text-gray-300 line-clamp-2">{rep.notes || "No notes"}</p>
@@ -722,8 +765,33 @@ export default function ProgrammeMonitoringPage() {
                                                       ? new Date(rep.timestamp_recorded || rep.created_at).toLocaleDateString()
                                                       : "—"}
                                                 </td>
+                                                <td className="p-3 text-right">
+                                                   {!isApprovedRep && !isRejectedRep ? (
+                                                      <div className="inline-flex items-center gap-1.5">
+                                                         <button
+                                                            type="button"
+                                                            onClick={() => handleReviewInspection(rep.id, "approve")}
+                                                            disabled={reviewingReportId === rep.id}
+                                                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                                         >
+                                                            <Check className="w-3 h-3" /> Approve
+                                                         </button>
+                                                         <button
+                                                            type="button"
+                                                            onClick={() => { setRejectingReport(rep); setRejectionReason(""); }}
+                                                            disabled={reviewingReportId === rep.id}
+                                                            className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                                         >
+                                                            <X className="w-3 h-3" /> Reject
+                                                         </button>
+                                                      </div>
+                                                   ) : (
+                                                      <span className="text-[10px] font-bold text-gray-400 uppercase">Reviewed</span>
+                                                   )}
+                                                </td>
                                              </tr>
-                                          ))}
+                                             );
+                                          })}
                                        </tbody>
                                     </table>
                                  </div>
@@ -832,6 +900,54 @@ export default function ProgrammeMonitoringPage() {
                      >
                         {isAssigning && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                         {isAssigning ? "Assigning..." : "Confirm Assignment"}
+                     </button>
+                  </div>
+               </div>
+            </div>
+         )}
+
+         {/* MODAL: Reject Inspection Report with Reason */}
+         {rejectingReport && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+               <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl max-w-md w-full p-6 border border-gray-100 dark:border-gray-800 space-y-4">
+                  <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3">
+                     <div>
+                        <h3 className="font-black text-base text-gray-900 dark:text-white">Reject Field Inspection</h3>
+                        <p className="text-xs text-gray-500">
+                           Officer: <strong>{rejectingReport.officer_name || "Field Officer"}</strong> • Farmer: <strong>{rejectingReport.farmer_name || "—"}</strong>
+                        </p>
+                     </div>
+                     <button type="button" onClick={() => setRejectingReport(null)} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">
+                        <X className="w-4 h-4" />
+                     </button>
+                  </div>
+                  <div className="space-y-1.5">
+                     <label className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                        Reason for Rejection <span className="text-red-500">*</span>
+                     </label>
+                     <textarea
+                        rows={4}
+                        value={rejectionReason}
+                        onChange={(e) => setRejectionReason(e.target.value)}
+                        placeholder="Explain what is missing or inaccurate (this will be emailed to the field officer and shown on their dashboard)..."
+                        className="w-full p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-xs outline-none focus:ring-2 focus:ring-red-500"
+                     />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                     <button
+                        type="button"
+                        onClick={() => setRejectingReport(null)}
+                        className="px-4 py-2 text-xs font-bold rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
+                     >
+                        Cancel
+                     </button>
+                     <button
+                        type="button"
+                        onClick={() => handleReviewInspection(rejectingReport.id, "reject", rejectionReason)}
+                        disabled={reviewingReportId === rejectingReport.id || !rejectionReason.trim()}
+                        className="px-4 py-2 text-xs font-bold rounded-xl bg-red-600 hover:bg-red-700 text-white disabled:opacity-50 cursor-pointer"
+                     >
+                        {reviewingReportId === rejectingReport.id ? "Rejecting..." : "Confirm Reject & Notify"}
                      </button>
                   </div>
                </div>

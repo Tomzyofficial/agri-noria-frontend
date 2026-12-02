@@ -1465,11 +1465,27 @@ export default function FarmerOnboarding() {
                         <div className="space-y-4">
                             <div>
                                 <h3 className="text-xl font-black text-gray-900 dark:text-white">Farm Boundary Mapping</h3>
-                                <p className="text-xs text-gray-500 font-medium mt-1">Click perimeter points on the map to draw your farm polygon boundary. Area is calculated automatically.</p>
+                                <p className="text-xs text-gray-500 font-medium mt-1">Trace the outer edges of your farmland directly on the satellite map below. Hectares and perimeter are calculated automatically.</p>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                                <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
+                                    <span className="font-black text-emerald-700 dark:text-emerald-400 uppercase text-[10px]">1. Tap 3+ Corners</span>
+                                    <p className="text-gray-600 dark:text-gray-300 mt-0.5">Click around the corners of your plot on the map.</p>
+                                </div>
+                                <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
+                                    <span className="font-black text-emerald-700 dark:text-emerald-400 uppercase text-[10px]">2. Form Closed Shape</span>
+                                    <p className="text-gray-600 dark:text-gray-300 mt-0.5">Once 3+ points are placed, the shaded farm shape &amp; area appear.</p>
+                                </div>
+                                <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50">
+                                    <span className="font-black text-emerald-700 dark:text-emerald-400 uppercase text-[10px]">3. Reset If Needed</span>
+                                    <p className="text-gray-600 dark:text-gray-300 mt-0.5">Use Reset Boundary anytime to redraw cleanly before continuing.</p>
+                                </div>
                             </div>
 
                             <MapComponent
                                 mode="boundary"
+                                initialPosition={formData.latitude && formData.longitude ? { lat: formData.latitude, lng: formData.longitude } : null}
                                 initialPolygon={formData.boundary_polygon}
                                 onChange={(val) => {
                                     setFormData(p => {

@@ -163,6 +163,8 @@ export default function EcosystemProgramsPage() {
          max_credit_per_ha: "350000",
          interest_fee_pct: "5",
          repayment_tenor_months: "6",
+         required_clusters: "",
+         cluster_allocation_amount: "",
          eligible_inputs: DEFAULT_FINANCING_INPUTS,
       },
       operational_targets: {
@@ -211,6 +213,8 @@ export default function EcosystemProgramsPage() {
             max_credit_per_ha: cfg.financing?.max_credit_per_ha || "350000",
             interest_fee_pct: cfg.financing?.interest_fee_pct || "5",
             repayment_tenor_months: cfg.financing?.repayment_tenor_months || "6",
+            required_clusters: cfg.financing?.required_clusters || "",
+            cluster_allocation_amount: cfg.financing?.cluster_allocation_amount || "",
             eligible_inputs: (Array.isArray(cfg.financing?.eligible_inputs) && cfg.financing.eligible_inputs.length > 0)
                ? cfg.financing.eligible_inputs
                : DEFAULT_FINANCING_INPUTS,
@@ -1098,6 +1102,76 @@ export default function EcosystemProgramsPage() {
                                     className="w-full h-10 px-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 font-bold text-sm"
                                  />
                               </div>
+                           </div>
+
+                           {/* Cluster Allocation & Capacity Control (Director Sets Cluster Budget; Finance Approves Only) */}
+                           <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/60 space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                 <div>
+                                    <h4 className="text-xs font-black text-emerald-800 dark:text-emerald-300 uppercase tracking-widest">
+                                       Cluster Budget Allocation & Capacity
+                                    </h4>
+                                    <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80">
+                                       Set how many clusters can join this program and the fixed ₦ entitlement per cluster. Finance will only approve this exact amount.
+                                    </p>
+                                 </div>
+                                 <span className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300">
+                                    Treasury: ₦{parseFloat(selectedConfigProgram?.wallet_balance || 0).toLocaleString()}
+                                 </span>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                 <div className="space-y-1">
+                                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300">Required Number of Clusters</label>
+                                    <input
+                                       type="number"
+                                       min="1"
+                                       placeholder="e.g. 2"
+                                       value={configForm.financing.required_clusters || ""}
+                                       onChange={(e) => setConfigForm({
+                                          ...configForm,
+                                          financing: { ...configForm.financing, required_clusters: e.target.value }
+                                       })}
+                                       className="w-full h-10 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-950 font-bold text-sm"
+                                    />
+                                 </div>
+                                 <div className="space-y-1">
+                                    <div className="flex items-center justify-between">
+                                       <label className="text-xs font-bold text-gray-700 dark:text-gray-300">Amount Entitled Per Cluster (₦)</label>
+                                       {Number(configForm.financing.required_clusters) > 0 && parseFloat(selectedConfigProgram?.wallet_balance || 0) > 0 && (
+                                          <button
+                                             type="button"
+                                             onClick={() => {
+                                                const split = Math.floor(parseFloat(selectedConfigProgram.wallet_balance) / Number(configForm.financing.required_clusters));
+                                                setConfigForm({
+                                                   ...configForm,
+                                                   financing: { ...configForm.financing, cluster_allocation_amount: String(split) }
+                                                });
+                                             }}
+                                             className="text-[10px] font-black text-emerald-700 dark:text-emerald-300 underline cursor-pointer"
+                                          >
+                                             Auto-split Treasury
+                                          </button>
+                                       )}
+                                    </div>
+                                    <input
+                                       type="number"
+                                       min="0"
+                                       step="1000"
+                                       placeholder="e.g. 500000"
+                                       value={configForm.financing.cluster_allocation_amount || ""}
+                                       onChange={(e) => setConfigForm({
+                                          ...configForm,
+                                          financing: { ...configForm.financing, cluster_allocation_amount: e.target.value }
+                                       })}
+                                       className="w-full h-10 px-3 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-950 font-bold text-sm"
+                                    />
+                                 </div>
+                              </div>
+                              {Number(configForm.financing.required_clusters) > 0 && Number(configForm.financing.cluster_allocation_amount) > 0 && (
+                                 <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                                    Total Planned Cluster Disbursement: ₦{(Number(configForm.financing.required_clusters) * Number(configForm.financing.cluster_allocation_amount)).toLocaleString()} across {configForm.financing.required_clusters} cluster(s)
+                                 </p>
+                              )}
                            </div>
 
                            <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest pt-2">Repayment & Recovery Structure</h4>

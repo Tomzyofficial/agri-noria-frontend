@@ -364,12 +364,41 @@ export default function FarmerHarvestPage() {
       return;
     }
     setDetectingGpsIdx(index);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const coordsStr = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+
+    const applyResolvedPosition = async (pos) => {
+      const coordsStr = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+      const resolved = await reverseGeocodePlainLocation(
+        pos.coords.latitude,
+        pos.coords.longitude
+      );
+      setProduces((prev) => {
+        const next = [...prev];
+        const current = { ...next[index] };
+        current.state = resolved.state;
+        current.region_name = resolved.region;
+        current.lga = resolved.lga;
+        current.landmark_note = resolved.landmark || current.landmark_note;
+        current.gps_coordinates = coordsStr;
+        current.location = buildCombinedLocationString(
+          current.state,
+          current.region_name,
+          current.lga,
+          current.landmark_note
+        );
+        next[index] = current;
+        return next;
+      });
+      setDetectingGpsIdx(null);
+      toast.success(
+        `Location Auto-Filled: ${resolved.lga} LGA, ${resolved.state} State!`
+      );
+    };
+
+    const fallbackToProfileOrManual = async () => {
+      if (profile?.latitude && profile?.longitude) {
         const resolved = await reverseGeocodePlainLocation(
-          pos.coords.latitude,
-          pos.coords.longitude
+          profile.latitude,
+          profile.longitude
         );
         setProduces((prev) => {
           const next = [...prev];
@@ -378,7 +407,6 @@ export default function FarmerHarvestPage() {
           current.region_name = resolved.region;
           current.lga = resolved.lga;
           current.landmark_note = resolved.landmark || current.landmark_note;
-          current.gps_coordinates = coordsStr;
           current.location = buildCombinedLocationString(
             current.state,
             current.region_name,
@@ -389,43 +417,26 @@ export default function FarmerHarvestPage() {
           return next;
         });
         setDetectingGpsIdx(null);
-        toast.success(
-          `Location Auto-Filled: ${resolved.lga} LGA, ${resolved.state} State!`
+        toast.info(
+          `Filled from your registered farm record: ${resolved.lga} LGA, ${resolved.state} State.`
+        );
+      } else {
+        setDetectingGpsIdx(null);
+        toast.warning("Please select your State from the dropdown or tap the Microphone to speak it.");
+      }
+    };
+
+    // Start with network/Wi-Fi tolerant geolocation, then fall back cleanly
+    navigator.geolocation.getCurrentPosition(
+      applyResolvedPosition,
+      () => {
+        navigator.geolocation.getCurrentPosition(
+          applyResolvedPosition,
+          fallbackToProfileOrManual,
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 }
         );
       },
-      async () => {
-        // Fallback to farmer's onboarding coordinates if browser GPS permission is declined
-        if (profile?.latitude && profile?.longitude) {
-          const resolved = await reverseGeocodePlainLocation(
-            profile.latitude,
-            profile.longitude
-          );
-          setProduces((prev) => {
-            const next = [...prev];
-            const current = { ...next[index] };
-            current.state = resolved.state;
-            current.region_name = resolved.region;
-            current.lga = resolved.lga;
-            current.landmark_note = resolved.landmark || current.landmark_note;
-            current.location = buildCombinedLocationString(
-              current.state,
-              current.region_name,
-              current.lga,
-              current.landmark_note
-            );
-            next[index] = current;
-            return next;
-          });
-          setDetectingGpsIdx(null);
-          toast.info(
-            `Filled from your registered farm record: ${resolved.lga} LGA, ${resolved.state} State.`
-          );
-        } else {
-          setDetectingGpsIdx(null);
-          toast.warning("Please select your State from the dropdown or tap the Microphone to speak it.");
-        }
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
     );
   };
 

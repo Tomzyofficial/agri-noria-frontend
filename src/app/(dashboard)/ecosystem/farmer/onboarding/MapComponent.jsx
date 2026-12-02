@@ -139,6 +139,7 @@ export default function MapComponent({ mode = 'location', initialPosition, initi
     });
 
     const [isLocating, setIsLocating] = useState(false);
+    const [geoError, setGeoError] = useState("");
 
     useEffect(() => {
         if (initialPosition?.lat && initialPosition?.lng) {
@@ -185,21 +186,31 @@ export default function MapComponent({ mode = 'location', initialPosition, initi
 
     const detectLocation = () => {
         if (!navigator.geolocation) {
-            alert("Geolocation is not supported by your browser");
+            setGeoError("Geolocation is not supported by your browser. Please tap on the map to drop your farm pin.");
             return;
         }
+        setGeoError("");
         setIsLocating(true);
+        const onSuccess = (pos) => {
+            setIsLocating(false);
+            setGeoError("");
+            const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            handleLocationChange(coords);
+        };
         navigator.geolocation.getCurrentPosition(
-            (pos) => {
-                setIsLocating(false);
-                const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                handleLocationChange(coords);
+            onSuccess,
+            () => {
+                // Retry with network/Wi-Fi accuracy when high-accuracy hardware GPS fails indoors/on desktop
+                navigator.geolocation.getCurrentPosition(
+                    onSuccess,
+                    (err) => {
+                        setIsLocating(false);
+                        setGeoError(`Auto-GPS unavailable (${err.message}). Simply tap anywhere on the map to drop your farm pin manually.`);
+                    },
+                    { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+                );
             },
-            (err) => {
-                setIsLocating(false);
-                alert("Could not access your location: " + err.message);
-            },
-            { enableHighAccuracy: true, timeout: 10000 }
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
         );
     };
 
@@ -294,6 +305,12 @@ export default function MapComponent({ mode = 'location', initialPosition, initi
                     </button>
                 )}
             </div>
+
+            {geoError && (
+                <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                    {geoError}
+                </div>
+            )}
 
             {mode === 'boundary' && (
                 <div className="pt-0.5">

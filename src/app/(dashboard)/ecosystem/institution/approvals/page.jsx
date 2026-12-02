@@ -800,96 +800,128 @@ export default function FinanceApprovalsPage() {
                             </div>
                           </div>
 
-                          {/* Right: Editable Amount & Authorization Action */}
+                          {/* Right: Cluster Fixed Entitlement (Approve-Only) or Editable Amount */}
                           <div className="w-full lg:w-96 p-4 rounded-2xl bg-slate-900 dark:bg-black/60 border border-slate-800 text-white space-y-3.5">
-                            <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
-                              <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                                <Edit3 className="w-3.5 h-3.5" />
-                                Editable Disbursement Amount
-                              </span>
-                              {isModified && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleResetAmount(req.id)}
-                                  className="text-[10px] font-bold text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer transition"
-                                  title="Reset to original requested amount"
-                                >
-                                  <RotateCcw className="w-3 h-3" />
-                                  Reset (₦{originalAmount.toLocaleString()})
-                                </button>
-                              )}
-                            </div>
+                            {(() => {
+                              const isClusterFixed = Boolean(req.is_cluster_request || req.requester_type === "cluster_manager");
+                              const authAmount = isClusterFixed ? originalAmount : currentAmount;
+                              return (
+                                <>
+                                  <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                                      {isClusterFixed ? (
+                                        <>
+                                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                          Director-Allocated Entitlement
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Edit3 className="w-3.5 h-3.5" />
+                                          Editable Disbursement Amount
+                                        </>
+                                      )}
+                                    </span>
+                                    {!isClusterFixed && isModified && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleResetAmount(req.id)}
+                                        className="text-[10px] font-bold text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer transition"
+                                        title="Reset to original requested amount"
+                                      >
+                                        <RotateCcw className="w-3 h-3" />
+                                        Reset (₦{originalAmount.toLocaleString()})
+                                      </button>
+                                    )}
+                                  </div>
 
-                            {/* Editable Input Field */}
-                            <div>
-                              <div className="flex items-center justify-between mb-1">
-                                <label className="text-[11px] font-bold text-slate-400">
-                                  Approved Amount (₦)
-                                </label>
-                                <span className="text-[10px] text-slate-400">
-                                  Requested: ₦{originalAmount.toLocaleString()}
-                                </span>
-                              </div>
+                                  {isClusterFixed ? (
+                                    <div>
+                                      <div className="p-3.5 rounded-xl bg-slate-950 border border-emerald-700/50 flex items-center justify-between">
+                                        <div>
+                                          <p className="text-[10px] font-bold uppercase text-slate-400">Entitled Cluster Budget</p>
+                                          <p className="text-xl font-black text-emerald-400 mt-0.5">₦{originalAmount.toLocaleString()}</p>
+                                        </div>
+                                        <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                          Approve Only
+                                        </span>
+                                      </div>
+                                      <p className="text-[10px] text-slate-400 mt-1.5">
+                                        Cluster entitlement is pre-allocated by the Program Director. Click below to approve and credit the cluster account.
+                                      </p>
+                                    </div>
+                                  ) : (
+                                    <div>
+                                      <div className="flex items-center justify-between mb-1">
+                                        <label className="text-[11px] font-bold text-slate-400">
+                                          Approved Amount (₦)
+                                        </label>
+                                        <span className="text-[10px] text-slate-400">
+                                          Requested: ₦{originalAmount.toLocaleString()}
+                                        </span>
+                                      </div>
 
-                              <div className="relative">
-                                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-black text-amber-400">
-                                  ₦
-                                </span>
-                                <input
-                                  type="number"
-                                  min="1"
-                                  step="1000"
-                                  value={customAmount !== undefined ? customAmount : originalAmount}
-                                  onChange={(e) => handleAmountChange(req.id, e.target.value)}
-                                  className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl pl-8 pr-4 py-2.5 text-lg font-black text-white outline-none transition"
-                                  placeholder="0"
-                                />
-                              </div>
+                                      <div className="relative">
+                                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-black text-amber-400">
+                                          ₦
+                                        </span>
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          step="1000"
+                                          value={customAmount !== undefined ? customAmount : originalAmount}
+                                          onChange={(e) => handleAmountChange(req.id, e.target.value)}
+                                          className="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl pl-8 pr-4 py-2.5 text-lg font-black text-white outline-none transition"
+                                          placeholder="0"
+                                        />
+                                      </div>
 
-                              {/* Validation message */}
-                              {isOverBudget ? (
-                                <p className="text-[10px] font-bold text-red-400 mt-1.5 flex items-center gap-1">
-                                  <AlertCircle className="w-3 h-3 shrink-0" />
-                                  Exceeds program treasury balance (₦{progBalance.toLocaleString()} available)
-                                </p>
-                              ) : isModified ? (
-                                <p className="text-[10px] font-bold text-emerald-400 mt-1.5 flex items-center gap-1">
-                                  <Check className="w-3 h-3 shrink-0" />
-                                  Adjusted by {currentAmount >= originalAmount ? "+" : "-"}₦
-                                  {Math.abs(currentAmount - originalAmount).toLocaleString()}
-                                </p>
-                              ) : (
-                                <p className="text-[10px] text-slate-400 mt-1.5">
-                                  Modify number above if financial committee approved a different sum.
-                                </p>
-                              )}
-                            </div>
+                                      {isOverBudget ? (
+                                        <p className="text-[10px] font-bold text-red-400 mt-1.5 flex items-center gap-1">
+                                          <AlertCircle className="w-3 h-3 shrink-0" />
+                                          Exceeds program treasury balance (₦{progBalance.toLocaleString()} available)
+                                        </p>
+                                      ) : isModified ? (
+                                        <p className="text-[10px] font-bold text-emerald-400 mt-1.5 flex items-center gap-1">
+                                          <Check className="w-3 h-3 shrink-0" />
+                                          Adjusted by {currentAmount >= originalAmount ? "+" : "-"}₦
+                                          {Math.abs(currentAmount - originalAmount).toLocaleString()}
+                                        </p>
+                                      ) : (
+                                        <p className="text-[10px] text-slate-400 mt-1.5">
+                                          Modify number above if financial committee approved a different sum.
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
 
-                            {/* Action Buttons */}
-                            <div className="space-y-2 pt-1">
-                              <Button
-                                onClick={() => handleApproveFunds(req)}
-                                disabled={processingId === req.id || currentAmount <= 0}
-                                className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl py-3 text-xs uppercase tracking-wider transition-all active:scale-[0.98] shadow-sm cursor-pointer"
-                              >
-                                {processingId === req.id ? (
-                                  <span className="flex items-center gap-2">
-                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                                    Authorizing Disbursement...
-                                  </span>
-                                ) : (
-                                  `Authorize ₦${Number(currentAmount).toLocaleString()}`
-                                )}
-                              </Button>
+                                  {/* Action Buttons */}
+                                  <div className="space-y-2 pt-1">
+                                    <Button
+                                      onClick={() => handleApproveFunds(req)}
+                                      disabled={processingId === req.id || authAmount <= 0}
+                                      className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl py-3 text-xs uppercase tracking-wider transition-all active:scale-[0.98] shadow-sm cursor-pointer"
+                                    >
+                                      {processingId === req.id ? (
+                                        <span className="flex items-center gap-2">
+                                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                          Authorizing Disbursement...
+                                        </span>
+                                      ) : (
+                                        `Authorize ₦${Number(authAmount).toLocaleString()}`
+                                      )}
+                                    </Button>
 
-                              <button
-                                type="button"
-                                onClick={() => setRejectModalReq(req)}
-                                className="w-full py-1.5 text-center text-xs font-bold text-red-400 hover:text-red-300 transition cursor-pointer"
-                              >
-                                Decline Financing Request
-                              </button>
-                            </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => setRejectModalReq(req)}
+                                      className="w-full py-1.5 text-center text-xs font-bold text-red-400 hover:text-red-300 transition cursor-pointer"
+                                    >
+                                      Decline Financing Request
+                                    </button>
+                                  </div>
+                                </>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

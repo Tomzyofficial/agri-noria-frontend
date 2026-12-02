@@ -25,18 +25,13 @@ import {
 import { FaTruckLoading, FaWallet, FaChartLine } from "react-icons/fa";
 import { toast } from "react-toastify";
 
-const DEFAULT_INVENTORY = [
-   { id: "inv-1", name: "Certified Hybrid Maize (SeedCo SC-719)", category: "Seeds", unit: "25kg Bag", price: 45000, stock: 420, inStock: true },
-   { id: "inv-2", name: "Certified FARO 44 Paddy Rice Seeds", category: "Seeds", unit: "50kg Bag", price: 60000, stock: 280, inStock: true },
-   { id: "inv-3", name: "Indorama Granular Urea (46% Nitrogen)", category: "Fertilizer", unit: "50kg Bag", price: 65000, stock: 650, inStock: true },
-   { id: "inv-4", name: "Golden Fertilizer NPK 15:15:15 Premium", category: "Fertilizer", unit: "50kg Bag", price: 68000, stock: 520, inStock: true },
-   { id: "inv-5", name: "Heavy-Duty Rotary Tiller (18 HP Diesel)", category: "Mechanical", unit: "Unit", price: 1500000, stock: 14, inStock: true },
-   { id: "inv-6", name: "2-Row Mechanical Tractor Planter", category: "Mechanical", unit: "Unit", price: 850000, stock: 8, inStock: true },
-   { id: "inv-7", name: "Solar Submersible Water Pump Kit (2.5 HP)", category: "Irrigations", unit: "Complete System", price: 280000, stock: 26, inStock: true },
-   { id: "inv-8", name: "Precision Drip Irrigation System (1 Ha)", category: "Irrigations", unit: "Hectare Kit", price: 120000, stock: 45, inStock: true },
-   { id: "inv-9", name: "Force-Up Non-Selective Herbicide", category: "Pesticides", unit: "20L Drum", price: 35000, stock: 110, inStock: true },
-   { id: "inv-10", name: "Syngenta Broad-Spectrum Insecticide", category: "Pesticides", unit: "1L Bottle", price: 14000, stock: 320, inStock: true },
-   { id: "inv-11", name: "Hermetic Multi-Layer Storage Bags", category: "Herbicides", unit: "Pack of 10", price: 18000, stock: 400, inStock: true },
+const ALL_INPUT_CATEGORIES = [
+   { id: "Mechanical", label: "Mechanical & Machinery" },
+   { id: "Seeds", label: "Certified Hybrid Seeds" },
+   { id: "Fertilizer", label: "Fertilizers & Soil Nutrients" },
+   { id: "Irrigations", label: "Irrigation & Water Systems" },
+   { id: "Pesticides", label: "Pesticides & Crop Protection" },
+   { id: "Herbicides", label: "Herbicides & Post-Harvest Gear" },
 ];
 
 export default function DistributorDashboard() {
@@ -45,14 +40,110 @@ export default function DistributorDashboard() {
    const [isApproved, setIsApproved] = useState(false);
    const [walletData, setWalletData] = useState(null);
    const [statsData, setStatsData] = useState(null);
-   const [inventoryList, setInventoryList] = useState(DEFAULT_INVENTORY);
+   const [catalog, setCatalog] = useState({
+      business_name: "",
+      supplied_materials: [],
+      brand_partners: "",
+      product_categories: "",
+      coverage_states: "",
+      storage_capacity_mt: "",
+      dispatch_lead_time: "",
+      custom_inventory: [],
+   });
+   const [newItemName, setNewItemName] = useState("");
+   const [newItemCategory, setNewItemCategory] = useState("Seeds");
+   const [newItemUnit, setNewItemUnit] = useState("50kg Bag");
+   const [newItemPrice, setNewItemPrice] = useState("");
+   const [newItemStock, setNewItemStock] = useState("");
+   const [savingCatalog, setSavingCatalog] = useState(false);
 
    useEffect(() => {
       fetchInputs();
       fetchWallet();
       fetchStats();
+      fetchCatalog();
       fetchSession();
    }, []);
+
+   const fetchCatalog = async () => {
+      try {
+         const res = await fetch("/api/proxy/pipeline/distributor/catalog");
+         if (res.ok) {
+            const json = await res.json();
+            if (json.success && json.data) {
+               setCatalog(json.data);
+            }
+         }
+      } catch (err) {
+         console.warn("Failed to load onboarding input catalog:", err);
+      }
+   };
+
+   const saveCatalog = async (nextCatalog) => {
+      setSavingCatalog(true);
+      try {
+         const res = await fetch("/api/proxy/pipeline/distributor/catalog", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(nextCatalog),
+         });
+         const json = await res.json();
+         if (res.ok && json.success) {
+            toast.success("Input catalog saved and synced with Finance dispatch matching!");
+         } else {
+            toast.error(json.error || "Failed to save catalog");
+         }
+      } catch {
+         toast.error("Network error saving catalog");
+      } finally {
+         setSavingCatalog(false);
+      }
+   };
+
+   const handleToggleMaterial = (catId) => {
+      const current = Array.isArray(catalog.supplied_materials) ? catalog.supplied_materials : [];
+      const updated = current.includes(catId)
+         ? current.filter((m) => m !== catId)
+         : [...current, catId];
+      const next = { ...catalog, supplied_materials: updated };
+      setCatalog(next);
+      saveCatalog(next);
+   };
+
+   const handleAddInventoryItem = (e) => {
+      e.preventDefault();
+      if (!newItemName.trim()) {
+         toast.error("Enter product name");
+         return;
+      }
+      const item = {
+         id: `item-${Date.now()}`,
+         name: newItemName.trim(),
+         category: newItemCategory,
+         unit: newItemUnit.trim() || "Unit",
+         price: Number(newItemPrice) || 0,
+         stock: Number(newItemStock) || 0,
+      };
+      const next = {
+         ...catalog,
+         supplied_materials: Array.from(new Set([...(catalog.supplied_materials || []), newItemCategory])),
+         custom_inventory: [...(catalog.custom_inventory || []), item],
+      };
+      setCatalog(next);
+      setNewItemName("");
+      setNewItemPrice("");
+      setNewItemStock("");
+      saveCatalog(next);
+   };
+
+   const handleRemoveInventoryItem = (id) => {
+      const next = {
+         ...catalog,
+         custom_inventory: (catalog.custom_inventory || []).filter((i) => i.id !== id),
+      };
+      setCatalog(next);
+      saveCatalog(next);
+   };
 
    const fetchSession = async (showToast = false) => {
       try {
@@ -298,17 +389,17 @@ export default function DistributorDashboard() {
                   <div className="p-4 rounded-2xl border border-teal-500/25 bg-teal-500/5 bg-white dark:bg-slate-900/90 shadow-xs">
                      <div className="flex items-center justify-between mb-2">
                         <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                           Stock Catalog
+                           Supplied Categories
                         </span>
                         <div className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950 text-teal-600">
                            <Store className="w-4 h-4" />
                         </div>
                      </div>
                      <p className="text-2xl font-black text-slate-900 dark:text-white">
-                        {inventoryList.filter((i) => i.inStock).length}
+                        {(catalog.supplied_materials || []).length}
                      </p>
                      <p className="text-[11px] font-semibold text-teal-600 dark:text-teal-400 mt-0.5">
-                        Available in catalog
+                        {(catalog.custom_inventory || []).length} listed SKUs
                      </p>
                   </div>
                </div>
@@ -381,25 +472,26 @@ export default function DistributorDashboard() {
                      </div>
                   </div>
 
-                  {/* Card 2: Catalog Breakdown */}
+                  {/* Card 2: Onboarding Supplied Categories Breakdown */}
                   <div className="p-5 rounded-3xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
                      <div className="flex items-center justify-between">
                         <h4 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
                            <Store className="w-4 h-4 text-teal-500" />
-                           Catalog Breakdown
+                           Stocked Categories (Onboarding)
                         </h4>
                         <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400">
-                           {inventoryList.length} SKUs
+                           {(catalog.supplied_materials || []).length} Active
                         </span>
                      </div>
                      <div className="space-y-2">
-                        {["Fertilizer", "Seeds", "Mechanical", "Irrigations", "Pesticides"].map((cat) => {
-                           const count = inventoryList.filter((i) => i.category === cat).length;
+                        {ALL_INPUT_CATEGORIES.map((cat) => {
+                           const isActive = (catalog.supplied_materials || []).some((m) => m.toLowerCase() === cat.id.toLowerCase());
+                           const customCount = (catalog.custom_inventory || []).filter((i) => i.category === cat.id).length;
                            return (
-                              <div key={cat} className="flex items-center justify-between text-xs py-1 border-b border-slate-100 dark:border-slate-800/50 last:border-0">
-                                 <span className="font-semibold text-slate-600 dark:text-slate-400">{cat}</span>
-                                 <span className="font-black text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-[11px]">
-                                    {count} products
+                              <div key={cat.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-100 dark:border-slate-800/50 last:border-0">
+                                 <span className="font-semibold text-slate-600 dark:text-slate-400">{cat.id}</span>
+                                 <span className={`font-black px-2 py-0.5 rounded-md text-[11px] ${isActive ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300" : "bg-slate-100 text-slate-400 dark:bg-slate-800"}`}>
+                                    {isActive ? (customCount > 0 ? `Stocked (${customCount} SKU)` : "Stocked ✓") : "Not Listed"}
                                  </span>
                               </div>
                            );
@@ -433,6 +525,135 @@ export default function DistributorDashboard() {
                            Released to payout balance upon 2-way verified destination receipt.
                         </p>
                      </div>
+                  </div>
+               </div>
+
+               {/* My Listed Inputs & Products (Synced from Onboarding & Matched by Finance) */}
+               <div className="p-6 rounded-3xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+                     <div>
+                        <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
+                           <Layers className="w-4 h-4 text-amber-500" />
+                           My Listed Inputs &amp; Inventory (From Onboarding)
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                           These are the input categories you selected during onboarding. Finance automatically matches your listed categories when assigning cluster &amp; farmer input orders.
+                        </p>
+                     </div>
+                     <span className="text-[11px] font-bold text-slate-500">
+                        {savingCatalog ? "Saving..." : `Coverage: ${catalog.coverage_states || "Not set"}`}
+                     </span>
+                  </div>
+
+                  {/* Category Checkboxes */}
+                  <div>
+                     <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-2">
+                        Toggle Input Categories You Sell:
+                     </p>
+                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {ALL_INPUT_CATEGORIES.map((cat) => {
+                           const checked = (catalog.supplied_materials || []).some((m) => m.toLowerCase() === cat.id.toLowerCase());
+                           return (
+                              <button
+                                 key={cat.id}
+                                 type="button"
+                                 onClick={() => handleToggleMaterial(cat.id)}
+                                 disabled={savingCatalog}
+                                 className={`p-3 rounded-2xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                                    checked
+                                       ? "bg-amber-50 dark:bg-amber-950/30 border-amber-400 text-amber-900 dark:text-amber-200"
+                                       : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400"
+                                 }`}
+                              >
+                                 <div>
+                                    <p className="text-xs font-black">{cat.id}</p>
+                                    <p className="text-[11px] opacity-80">{cat.label}</p>
+                                 </div>
+                                 <span className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-black ${checked ? "bg-amber-500 text-white" : "bg-slate-200 dark:bg-slate-800"}`}>
+                                    {checked ? <Check className="w-3.5 h-3.5" /> : ""}
+                                 </span>
+                              </button>
+                           );
+                        })}
+                     </div>
+                  </div>
+
+                  {/* Onboarding Metadata Summary */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                     <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
+                        <p className="text-[10px] font-bold uppercase text-slate-400">Brand Partners</p>
+                        <p className="font-bold text-slate-800 dark:text-slate-200 mt-0.5">{catalog.brand_partners || "Not specified"}</p>
+                     </div>
+                     <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
+                        <p className="text-[10px] font-bold uppercase text-slate-400">Warehouse Capacity</p>
+                        <p className="font-bold text-slate-800 dark:text-slate-200 mt-0.5">{catalog.storage_capacity_mt ? `${catalog.storage_capacity_mt} MT` : "Not specified"}</p>
+                     </div>
+                     <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800">
+                        <p className="text-[10px] font-bold uppercase text-slate-400">Dispatch Lead Time</p>
+                        <p className="font-bold text-slate-800 dark:text-slate-200 mt-0.5">{catalog.dispatch_lead_time || "Not specified"}</p>
+                     </div>
+                  </div>
+
+                  {/* Specific Stocked Products List + Add Item Form */}
+                  <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                     <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        Specific Stocked Products ({(catalog.custom_inventory || []).length})
+                     </p>
+                     {(catalog.custom_inventory || []).length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                           {catalog.custom_inventory.map((item) => (
+                              <div key={item.id} className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2 text-xs">
+                                 <div>
+                                    <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[10px] font-black uppercase">{item.category}</span>
+                                    <p className="font-bold text-slate-900 dark:text-white mt-1">{item.name}</p>
+                                    <p className="text-[11px] text-slate-500">
+                                       ₦{Number(item.price || 0).toLocaleString()} / {item.unit} • Stock: {item.stock || 0}
+                                    </p>
+                                 </div>
+                                 <button
+                                    type="button"
+                                    onClick={() => handleRemoveInventoryItem(item.id)}
+                                    className="text-[11px] font-bold text-red-500 hover:underline cursor-pointer"
+                                 >
+                                    Remove
+                                 </button>
+                              </div>
+                           ))}
+                        </div>
+                     )}
+
+                     <form onSubmit={handleAddInventoryItem} className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2">
+                        <input
+                           type="text"
+                           placeholder="Product / Seed name..."
+                           value={newItemName}
+                           onChange={(e) => setNewItemName(e.target.value)}
+                           className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                        />
+                        <select
+                           value={newItemCategory}
+                           onChange={(e) => setNewItemCategory(e.target.value)}
+                           className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                        >
+                           {ALL_INPUT_CATEGORIES.map((c) => (
+                              <option key={c.id} value={c.id}>{c.id}</option>
+                           ))}
+                        </select>
+                        <input
+                           type="number"
+                           placeholder="Price (₦)"
+                           value={newItemPrice}
+                           onChange={(e) => setNewItemPrice(e.target.value)}
+                           className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
+                        />
+                        <button
+                           type="submit"
+                           disabled={savingCatalog}
+                           className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                        >
+                           + Add Product
+                        </button>
+                     </form>
                   </div>
                </div>
             </div>
