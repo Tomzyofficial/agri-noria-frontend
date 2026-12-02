@@ -151,7 +151,7 @@ export async function buyerRegisterBridge(credentials) {
       const cookieOptions = await getFirstPartyCookieOptions(7 * 24 * 60 * 60);
       cookieStore.set("buyer-session", data.token, cookieOptions);
 
-      return { success: true, buyerId: data.token.buyer_id };
+      return { success: true, buyerId: data.buyerId };
    } catch (error) {
       console.error("BuyerRegisterBridge error:", error);
       return { success: false, error: error?.message || "Internal server error. Try again later." };

@@ -9,6 +9,7 @@ export function CheckoutSummary({ itemsCount, discount, subTotal, deliveryFee = 
    const countryCode = firstItem?.country_code;
    const currency = firstItem?.currency;
 
+   // console.log(cart);
    return (
       <div className="lg:sticky lg:top-18 w-full lg:w-2/5 h-fit">
          <div className="bg-(--white-fff) dark:bg-(--card-dark) rounded-md shadow-sm p-6">

@@ -26,7 +26,6 @@ export function CartProvider({ buyerId, children }) {
    const [cart, setCart] = useState([]);
    const [cartCount, setCartCount] = useState(0);
    const [loading, setLoading] = useState(true);
-
    // Load cart from secure cookie on mount
    useEffect(() => {
       const loadCart = async () => {

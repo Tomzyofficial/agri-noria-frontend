@@ -5,7 +5,8 @@ import NavBar from "@/components/ui/NavBar/NavBar";
 
 async function getListing(id) {
    const response = await fetch(apiUrl(`/api/drone-marketplace/public/listings/${id}`), {
-      next: { revalidate: 3600 },
+      method: "GET",
+      cache: "no-store",
    });
 
    if (response.status === 404) return null;

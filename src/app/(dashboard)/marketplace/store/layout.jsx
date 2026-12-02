@@ -151,8 +151,7 @@ export default function DashboardLayout({ children }) {
             toast.error("Signout failed. Try again later.");
             return;
          }
-         router.refresh();
-         router.push("/");
+         location.href = "/";
       } catch {
          toast.error("Signout failed. Try again later.");
       }
