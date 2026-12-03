@@ -1208,15 +1208,15 @@ export default function FarmersRegistryPage() {
       {/* Add / Import Modal */}
       {showAddModal && (
         <div role="dialog" aria-modal="true" aria-labelledby="add-farmers-modal-title" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-950 rounded-3xl p-6 max-w-xl w-full shadow-2xl border border-gray-100 dark:border-gray-900 space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
+          <div className="bg-white dark:bg-gray-950 rounded-3xl p-5 sm:p-6 max-w-2xl w-full shadow-2xl border border-gray-100 dark:border-gray-900 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h3 id="add-farmers-modal-title" className="text-xl font-black text-(--foreground)">Add / Import Farmers</h3>
+                <h3 id="add-farmers-modal-title" className="text-xl font-black text-(--foreground)">Onboard / Import Members &amp; Roles</h3>
                 <p className="text-xs text-gray-500 font-semibold mt-0.5">
                   Register new members or link existing Agri-Noria digital IDs
                 </p>
               </div>
-              <button onClick={() => setShowAddModal(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-900 rounded-xl">
+              <button type="button" onClick={() => setShowAddModal(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-900 rounded-xl cursor-pointer">
                 <X size={18} />
               </button>
             </div>
@@ -1408,105 +1408,103 @@ export default function FarmersRegistryPage() {
                     {submitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin text-white" />
-                        <span>Registering Farmer...</span>
+                        <span>Onboarding Member...</span>
                       </>
                     ) : (
                       <>
                         <FaSeedling className="w-3.5 h-3.5" />
-                        <span>Link / Register Farmer</span>
+                        <span>Onboard Member / Role</span>
                       </>
                     )}
                   </button>
                 </div>
               </form>
             ) : (
-              <div className="space-y-6">
-                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-blue-500/10 dark:from-emerald-950/40 dark:via-gray-900/60 dark:to-blue-950/30 border border-emerald-500/20 dark:border-emerald-500/30 p-4 sm:p-5 shadow-xs">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20">
-                        <FileSpreadsheet className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-black text-gray-900 dark:text-white tracking-tight">
-                            Download Spreadsheet Templates
-                          </p>
-                          {/* <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                            Ready to use
-                          </span> */}
-                        </div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium leading-relaxed">
-                          Supports multi-role onboarding with columns: entity_role, fname, lname, phone, email, nin, commodity, farm_size_hectares, membership_number, cluster_name, region.
-                        </p>
-                      </div>
+              <div className="space-y-4">
+                <div className="rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-blue-500/10 dark:from-emerald-950/40 dark:via-gray-900/60 dark:to-blue-950/30 border border-emerald-500/20 dark:border-emerald-500/30 p-4 sm:p-5 space-y-4 shadow-xs">
+                  {/* Row 1: Header */}
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20">
+                      <FileSpreadsheet className="w-5 h-5" />
                     </div>
-                    <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-                      <button
-                        type="button"
-                        onClick={handleDownloadSampleExcel}
-                        className="group flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-emerald-950/60 hover:bg-emerald-50 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200 transition-all duration-150 shadow-xs hover:shadow-md cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-                        title="Download sample Excel spreadsheet template (.xlsx)"
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform shadow-xs">
-                          <Download size={14} strokeWidth={2.5} />
-                        </div>
-                        <div className="text-left">
-                          <span className="block text-xs font-black leading-tight tracking-wide">
-                            Excel <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">.xlsx</span>
-                          </span>
-                          <span className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            Template
-                          </span>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleDownloadSampleCsv}
-                        className="group flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-blue-950/60 hover:bg-blue-50 dark:hover:bg-blue-900/60 border border-blue-300 dark:border-blue-700/80 text-blue-800 dark:text-blue-200 transition-all duration-150 shadow-xs hover:shadow-md cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-                        title="Download sample CSV text template (.csv)"
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform shadow-xs">
-                          <Download size={14} strokeWidth={2.5} />
-                        </div>
-                        <div className="text-left">
-                          <span className="block text-xs font-black leading-tight tracking-wide">
-                            CSV <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400">.csv</span>
-                          </span>
-                          <span className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            Template
-                          </span>
-                        </div>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handlePrintSampleCsv}
-                        className="group flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-indigo-950/60 hover:bg-indigo-50 dark:hover:bg-indigo-900/60 border border-indigo-300 dark:border-indigo-700/80 text-indigo-800 dark:text-indigo-200 transition-all duration-150 shadow-xs hover:shadow-md cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-                        title="Print or save PDF guide of the sample CSV structure"
-                      >
-                        <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform shadow-xs">
-                          <Printer size={14} strokeWidth={2.5} />
-                        </div>
-                        <div className="text-left">
-                          <span className="block text-xs font-black leading-tight tracking-wide">
-                            Print Guide
-                          </span>
-                          <span className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                            Columns &amp; Sample
-                          </span>
-                        </div>
-                      </button>
+                    <div className="min-w-0">
+                      <p className="text-sm font-black text-gray-900 dark:text-white tracking-tight">
+                        Download Sample Templates
+                      </p>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium leading-relaxed">
+                        Pre-formatted templates with sample rows for Farmers, Field Officers, Agronomists, and Clusters.
+                      </p>
                     </div>
                   </div>
 
-                  {/* Compact CSV Column Structure Guide */}
-                  <div className="mt-4 pt-3.5 border-t border-emerald-500/20 dark:border-emerald-500/25 space-y-2">
+                  {/* Row 2: 3-Column Action Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleDownloadSampleExcel}
+                      className="w-full group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-emerald-950/60 hover:bg-emerald-50 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700/80 text-emerald-800 dark:text-emerald-200 transition-all duration-150 shadow-xs hover:shadow-md cursor-pointer"
+                      title="Download sample Excel spreadsheet template (.xlsx)"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
+                        <Download size={14} strokeWidth={2.5} />
+                      </div>
+                      <div className="text-left min-w-0">
+                        <span className="block text-xs font-black leading-tight tracking-wide">
+                          Excel <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">.xlsx</span>
+                        </span>
+                        <span className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                          Template
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleDownloadSampleCsv}
+                      className="w-full group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-blue-950/60 hover:bg-blue-50 dark:hover:bg-blue-900/60 border border-blue-300 dark:border-blue-700/80 text-blue-800 dark:text-blue-200 transition-all duration-150 shadow-xs hover:shadow-md cursor-pointer"
+                      title="Download sample CSV text template (.csv)"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
+                        <Download size={14} strokeWidth={2.5} />
+                      </div>
+                      <div className="text-left min-w-0">
+                        <span className="block text-xs font-black leading-tight tracking-wide">
+                          CSV <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400">.csv</span>
+                        </span>
+                        <span className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                          Template
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handlePrintSampleCsv}
+                      className="w-full group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-indigo-950/60 hover:bg-indigo-50 dark:hover:bg-indigo-900/60 border border-indigo-300 dark:border-indigo-700/80 text-indigo-800 dark:text-indigo-200 transition-all duration-150 shadow-xs hover:shadow-md cursor-pointer"
+                      title="Print or save PDF guide of the sample CSV structure"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
+                        <Printer size={14} strokeWidth={2.5} />
+                      </div>
+                      <div className="text-left min-w-0">
+                        <span className="block text-xs font-black leading-tight tracking-wide">
+                          Print Guide
+                        </span>
+                        <span className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                          Columns &amp; Sample
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+
+                  {/* Row 3: Compact CSV Column Structure Guide */}
+                  <div className="pt-3 border-t border-emerald-500/20 dark:border-emerald-500/25 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <span className="font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">
-                        CSV Column Structure (* required)
+                        CSV Columns (* required)
                       </span>
                       <span className="text-gray-500 dark:text-gray-400 font-medium">
-                        Valid <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-gray-900 font-mono text-[10px]">entity_role</code>: farmer, field officer, agronomist, cluster
+                        <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-gray-900 font-mono text-[10px]">entity_role</code>: farmer | field officer | agronomist | cluster
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1514,7 +1512,7 @@ export default function FarmersRegistryPage() {
                         <span
                           key={col.key}
                           title={col.note}
-                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono font-bold border ${
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-mono font-bold border ${
                             col.required
                               ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
                               : "bg-white/80 dark:bg-gray-900/70 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-800"
@@ -1529,15 +1527,15 @@ export default function FarmersRegistryPage() {
                 </div>
 
                 {/* Upload Area */}
-                <label className="group relative border-2 border-dashed border-gray-200 dark:border-gray-800 hover:border-blue-500 dark:hover:border-blue-500 rounded-3xl p-8 flex flex-col items-center justify-center gap-4 text-center cursor-pointer transition-all duration-200 bg-gradient-to-b from-gray-50/60 to-gray-50/20 dark:from-gray-900/40 dark:to-gray-900/20 hover:bg-blue-50/20 dark:hover:bg-blue-950/20 hover:shadow-lg">
-                  <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center shadow-lg shadow-blue-500/30 group-hover:scale-110 group-hover:rotate-2 transition-all duration-200">
-                    <UploadCloud size={30} strokeWidth={2.2} />
+                <label className="group relative border-2 border-dashed border-gray-200 dark:border-gray-800 hover:border-blue-500 dark:hover:border-blue-500 rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center gap-3 text-center cursor-pointer transition-all duration-200 bg-gradient-to-b from-gray-50/60 to-gray-50/20 dark:from-gray-900/40 dark:to-gray-900/20 hover:bg-blue-50/20 dark:hover:bg-blue-950/20 hover:shadow-md">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center shadow-lg shadow-blue-500/30 group-hover:scale-105 transition-all duration-200">
+                    <UploadCloud size={24} strokeWidth={2.2} />
                   </div>
                   <div>
-                    <p className="text-base font-black text-(--foreground) tracking-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                    <p className="text-sm font-black text-(--foreground) tracking-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                       {csvFileName || "Click to upload or drag & drop Excel (.xlsx, .xls) or CSV file"}
                     </p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1.5 font-medium max-w-md mx-auto">
+                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 font-medium max-w-md mx-auto">
                       Supports Microsoft Excel (.xlsx, .xls) and standard CSV format with headers
                     </p>
                   </div>
@@ -1690,14 +1688,14 @@ export default function FarmersRegistryPage() {
                   const text = `Agri-Noria Farmer Account Credentials\nName: ${createdFarmerCreds.name}\nLogin Email: ${createdFarmerCreds.email}\nPhone: ${createdFarmerCreds.phone || 'N/A'}\nTemporary Password: ${createdFarmerCreds.tempPassword}\nSign In Link: ${origin}/auth/signin?redirect=/ecosystem/farmer\nEcosystem Farmer Route: ${origin}/ecosystem/farmer`;
                   handleCopy(text, "Full credentials copied!");
                 }}
-                className="flex-1 rounded-xl gap-1.5 text-xs font-bold"
+                className="flex-1 py-2.5 px-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 inline-flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer"
               >
                 <Copy size={14} /> Copy Details
               </Button>
               <Button
                 type="button"
                 onClick={() => setCreatedFarmerCreds(null)}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold"
+                className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl inline-flex items-center justify-center text-xs font-bold cursor-pointer"
               >
                 Done
               </Button>
@@ -1958,7 +1956,7 @@ export default function FarmersRegistryPage() {
             <div className="flex justify-end pt-4 border-t border-gray-100 dark:border-gray-900">
               <Button
                 onClick={() => setShowQueueModal(false)}
-                className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-6 font-bold text-xs"
+                className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-6 py-2.5 font-bold text-xs cursor-pointer"
               >
                 Close
               </Button>
@@ -2056,7 +2054,7 @@ export default function FarmersRegistryPage() {
               <Button
                 type="button"
                 onClick={() => setBulkImportResults(null)}
-                className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-6 font-bold text-xs"
+                className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-6 py-2.5 font-bold text-xs cursor-pointer"
               >
                 Close
               </Button>

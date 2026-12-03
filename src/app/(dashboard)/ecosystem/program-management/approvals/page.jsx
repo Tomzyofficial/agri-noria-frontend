@@ -12,6 +12,7 @@ export default function PendingApprovalsPage() {
    const [activeOfficers, setActiveOfficers] = useState([]);
    const [distributors, setDistributors] = useState([]);
    const [selectedDistributors, setSelectedDistributors] = useState({});
+   const [editedAmounts, setEditedAmounts] = useState({}); // requestId -> amount string typed by the approver
    const [loadingFieldOps, setLoadingFieldOps] = useState(true);
    const [loadingActiveOfficers, setLoadingActiveOfficers] = useState(true);
    const [processingId, setProcessingId] = useState(null);
@@ -77,18 +78,44 @@ export default function PendingApprovalsPage() {
       }
    };
 
-   const handleApproveAgronomic = async (requestId) => {
+   const handleApproveAgronomic = async (input) => {
+      const requestId = input.id;
+      const originalAmount = parseFloat(input.total_value) || 0;
+      const rawAmount = editedAmounts[requestId];
+      let approvedAmount = null;
+
+      if (rawAmount !== undefined && String(rawAmount).trim() !== "") {
+         approvedAmount = Number(rawAmount);
+         if (!Number.isFinite(approvedAmount) || approvedAmount <= 0) {
+            toast.error("Enter a valid amount greater than zero");
+            return;
+         }
+         if (approvedAmount === originalAmount) approvedAmount = null; // unchanged
+      }
+
       setProcessingId(requestId);
       try {
          const distributorId = selectedDistributors[requestId] || null;
          const res = await fetch(`/api/proxy/pipeline/inputs/${requestId}/approve-items`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ distributor_id: distributorId })
+            body: JSON.stringify({
+               distributor_id: distributorId,
+               ...(approvedAmount !== null && { approved_amount: approvedAmount }),
+            })
          });
          const json = await res.json();
          if (json.success) {
-            toast.success("Agronomic suitability & input package approved!");
+            toast.success(
+               approvedAmount !== null
+                  ? `Approved with adjusted amount ₦${approvedAmount.toLocaleString()}`
+                  : "Agronomic suitability & input package approved!"
+            );
+            setEditedAmounts((prev) => {
+               const next = { ...prev };
+               delete next[requestId];
+               return next;
+            });
             if (fetchData) fetchData();
          } else {
             toast.error(json.error || "Failed to approve request");
@@ -557,7 +584,23 @@ export default function PendingApprovalsPage() {
                            <div className="flex flex-col sm:items-end gap-2">
                               <p className="font-black text-lg text-emerald-600 tracking-tighter">₦{parseFloat(input.total_value).toLocaleString()}</p>
                               {input.items_status !== "approved" && (
-                                 <div className="flex items-center gap-2">
+                                 <div className="flex flex-wrap items-center justify-end gap-2">
+                                    {input.funds_status !== "approved" && (
+                                       <label className="flex items-center gap-1 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-2.5 py-1 font-bold focus-within:border-emerald-500">
+                                          <span className="text-gray-400">₦</span>
+                                          <input
+                                             type="number"
+                                             min="1"
+                                             step="any"
+                                             inputMode="decimal"
+                                             aria-label="Approved amount"
+                                             title="Adjust the approved amount before approving"
+                                             className="w-28 bg-transparent outline-none text-right"
+                                             value={editedAmounts[input.id] ?? (parseFloat(input.total_value) || "")}
+                                             onChange={(e) => setEditedAmounts({ ...editedAmounts, [input.id]: e.target.value })}
+                                          />
+                                       </label>
+                                    )}
                                     {distributors.length > 0 && (
                                        <select
                                           className="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-2.5 py-1.5 font-bold"
@@ -571,7 +614,7 @@ export default function PendingApprovalsPage() {
                                        </select>
                                     )}
                                     <button
-                                       onClick={() => handleApproveAgronomic(input.id)}
+                                       onClick={() => handleApproveAgronomic(input)}
                                        disabled={processingId === input.id}
                                        className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
                                     >
