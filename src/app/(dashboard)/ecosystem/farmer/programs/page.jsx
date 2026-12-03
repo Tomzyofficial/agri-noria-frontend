@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -46,6 +46,16 @@ export default function EnrolledProgramsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCommodity, setSelectedCommodity] = useState("all");
   const [selectedProgramModal, setSelectedProgramModal] = useState(null);
+  const [historyData, setHistoryData] = useState({ programs: [], input_requests: [], harvests: [], repayments: [], inspections: [] });
+
+  useEffect(() => {
+    fetch("/api/proxy/pipeline/farmer-profile/history")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.success && json.data) setHistoryData(json.data);
+      })
+      .catch(() => {});
+  }, []);
 
   // Date computations
   const today = new Date();
@@ -708,6 +718,91 @@ export default function EnrolledProgramsPage() {
           </div>
         )}
       </div>
+
+      {/* ========================================================================= */}
+      {/* SECTION 3: FARMER HISTORICAL OPERATIONS & PROGRAM LOG (ARCHIVE)           */}
+      {/* ========================================================================= */}
+      {(historyData.programs.length > 0 || historyData.input_requests.length > 0 || historyData.harvests.length > 0 || historyData.repayments.length > 0 || historyData.inspections.length > 0) && (
+        <div className="space-y-4 pt-4">
+          <div>
+            <h2 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
+              Program &amp; Operations History
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wider mt-0.5">
+              Permanent audit log of your past &amp; active programs, inputs, harvests, inspections, and repayments
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card className="border-none shadow-sm bg-white dark:bg-gray-900 rounded-2xl p-5 space-y-3">
+              <h3 className="text-xs font-black uppercase tracking-wider text-emerald-600">
+                Program Participation ({historyData.programs.length})
+              </h3>
+              {historyData.programs.length === 0 ? (
+                <p className="text-xs text-gray-400">No historical program enrollments recorded.</p>
+              ) : (
+                <div className="space-y-2">
+                  {historyData.programs.map((hp) => (
+                    <div key={hp.id} className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs">
+                      <div>
+                        <p className="font-bold text-gray-900 dark:text-white">{hp.name}</p>
+                        <p className="text-[11px] text-gray-500">{hp.commodity || "Crop"} • {hp.institution_name || "Sponsor"}</p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200">
+                        {hp.status || hp.enrollment_status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card className="border-none shadow-sm bg-white dark:bg-gray-900 rounded-2xl p-5 space-y-3">
+              <h3 className="text-xs font-black uppercase tracking-wider text-blue-600">
+                Inputs, Harvests &amp; Repayments Log
+              </h3>
+              <div className="space-y-2 max-h-64 overflow-y-auto pr-1 text-xs">
+                {historyData.input_requests.map((ir) => (
+                  <div key={`ir-${ir.id}`} className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 flex justify-between items-center">
+                    <div>
+                      <p className="font-bold text-gray-900 dark:text-white">Input Request — ₦{Number(ir.total_amount || ir.total_value || 0).toLocaleString()}</p>
+                      <p className="text-[10px] text-gray-500">{new Date(ir.created_at).toLocaleDateString()} • Status: {ir.items_status || ir.status}</p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-blue-100 text-blue-700">{ir.status}</span>
+                  </div>
+                ))}
+                {historyData.harvests.map((hb, idx) => (
+                  <div key={`hb-${hb.batch_id || idx}`} className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 flex justify-between items-center">
+                    <div>
+                      <p className="font-bold text-gray-900 dark:text-white">Harvest Batch: {hb.crop} ({hb.quantity_mt} MT)</p>
+                      <p className="text-[10px] text-gray-500">{new Date(hb.created_at).toLocaleDateString()} • {hb.location || "Farm"}</p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-emerald-100 text-emerald-700">{hb.status}</span>
+                  </div>
+                ))}
+                {historyData.repayments.map((rp) => (
+                  <div key={`rp-${rp.id}`} className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 flex justify-between items-center">
+                    <div>
+                      <p className="font-bold text-gray-900 dark:text-white">Financing Repayment: ₦{Number(rp.recovered_amount || 0).toLocaleString()} / ₦{Number(rp.financing_amount || 0).toLocaleString()}</p>
+                      <p className="text-[10px] text-gray-500">Balance: ₦{Number(rp.balance || 0).toLocaleString()}</p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-purple-100 text-purple-700">{rp.status}</span>
+                  </div>
+                ))}
+                {historyData.inspections.map((insp) => (
+                  <div key={`in-${insp.id}`} className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 flex justify-between items-center">
+                    <div>
+                      <p className="font-bold text-gray-900 dark:text-white">Field Inspection</p>
+                      <p className="text-[10px] text-gray-500">{insp.notes || "Recorded inspection"}</p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-amber-100 text-amber-700">{insp.status}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* PROGRAM DETAILS MODAL                                                     */}

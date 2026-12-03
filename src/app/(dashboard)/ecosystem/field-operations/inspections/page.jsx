@@ -30,7 +30,7 @@ export default function InspectionsPage() {
    const [previewMedia, setPreviewMedia] = useState(null);
    const [submitting, setSubmitting] = useState(false);
 
-   const statuses = ["SCHEDULED", "IN_PROGRESS", "COMPLETED", "PENDING_REVIEW", "verified", "failed", "pending"];
+   const statuses = ["SCHEDULED", "IN_PROGRESS", "COMPLETED", "PENDING_REVIEW", "verified", "approved", "rejected", "failed", "pending"];
 
    const captureGpsLocation = () => {
       if (typeof window === "undefined" || !navigator.geolocation) {
@@ -38,24 +38,32 @@ export default function InspectionsPage() {
          return;
       }
       setGpsLoading(true);
+      const onSuccess = (pos) => {
+         const coords = {
+            latitude: Number(pos.coords.latitude.toFixed(6)),
+            longitude: Number(pos.coords.longitude.toFixed(6)),
+            accuracy: Math.round(pos.coords.accuracy || 50),
+            timestamp: new Date().toISOString()
+         };
+         setGps(coords);
+         setGpsLoading(false);
+         toast.success("📍 GPS location locked!");
+      };
       navigator.geolocation.getCurrentPosition(
-         (pos) => {
-            const coords = {
-               latitude: Number(pos.coords.latitude.toFixed(6)),
-               longitude: Number(pos.coords.longitude.toFixed(6)),
-               accuracy: Math.round(pos.coords.accuracy),
-               timestamp: new Date().toISOString()
-            };
-            setGps(coords);
-            setGpsLoading(false);
-            toast.success("📍 GPS location locked!");
+         onSuccess,
+         () => {
+            // Fallback to network/Wi-Fi accuracy when high-accuracy GPS fails indoors or on desktop
+            navigator.geolocation.getCurrentPosition(
+               onSuccess,
+               (err) => {
+                  console.warn("GPS capture warning:", err);
+                  setGpsLoading(false);
+                  toast.warn("Could not retrieve GPS location automatically. Click 'Capture GPS' to retry or proceed with farm records.");
+               },
+               { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+            );
          },
-         (err) => {
-            console.warn("GPS capture warning:", err);
-            setGpsLoading(false);
-            toast.warn("Could not retrieve GPS location automatically. Click 'Refresh GPS' to retry.");
-         },
-         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+         { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
       );
    };
 
@@ -208,14 +216,18 @@ export default function InspectionsPage() {
    };
 
    const getStatusIcon = (status) => {
-      switch (status) {
-         case "COMPLETED":
+      switch (String(status || "").toLowerCase()) {
+         case "completed":
          case "verified":
+         case "approved":
             return <CheckCircle className="w-4 h-4 text-green-500" />;
-         case "IN_PROGRESS":
+         case "rejected":
+         case "failed":
+            return <AlertCircle className="w-4 h-4 text-red-500" />;
+         case "in_progress":
          case "pending":
             return <Clock className="w-4 h-4 text-orange-500" />;
-         case "SCHEDULED":
+         case "scheduled":
             return <Clock className="w-4 h-4 text-blue-500" />;
          default:
             return <AlertCircle className="w-4 h-4 text-yellow-500" />;
@@ -223,14 +235,18 @@ export default function InspectionsPage() {
    };
 
    const getStatusColor = (status) => {
-      switch (status) {
-         case "COMPLETED":
+      switch (String(status || "").toLowerCase()) {
+         case "completed":
          case "verified":
+         case "approved":
             return "bg-green-100 text-green-700";
-         case "IN_PROGRESS":
+         case "rejected":
+         case "failed":
+            return "bg-red-100 text-red-700";
+         case "in_progress":
          case "pending":
             return "bg-orange-100 text-orange-700";
-         case "SCHEDULED":
+         case "scheduled":
             return "bg-blue-100 text-blue-700";
          default:
             return "bg-yellow-100 text-yellow-700";
@@ -241,12 +257,15 @@ export default function InspectionsPage() {
       switch (result) {
          case "PASS":
             return "bg-green-100 text-green-700";
+         case "REJECTED":
          case "FAIL":
             return "bg-red-100 text-red-700";
          default:
             return "bg-gray-100 text-gray-700";
       }
    };
+
+   const rejectedInspections = inspections.filter((i) => String(i.status || "").toLowerCase() === "rejected");
 
    if (loading) {
       return (
@@ -267,6 +286,23 @@ export default function InspectionsPage() {
                <Plus className="w-5 h-5" /> Record Inspection
             </Button>
          </div>
+
+         {/* Rejected Inspections Feedback Banner */}
+         {rejectedInspections.length > 0 && (
+            <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 space-y-2">
+               <div className="flex items-center gap-2 text-red-700 dark:text-red-300 font-black text-xs uppercase tracking-wider">
+                  <AlertCircle className="w-4 h-4" />
+                  <span>{rejectedInspections.length} Rejected Inspection Report(s) — Revision Needed</span>
+               </div>
+               <div className="space-y-1.5">
+                  {rejectedInspections.slice(0, 5).map((rj) => (
+                     <div key={rj.id} className="text-xs text-red-800 dark:text-red-200 bg-white/70 dark:bg-red-950/50 px-3 py-2 rounded-xl border border-red-100 dark:border-red-900/40">
+                        <strong>{rj.farmerName || "Farmer"}</strong>: {rj.rejection_reason || "Rejected by Program Director. Please review and resubmit."}
+                     </div>
+                  ))}
+               </div>
+            </div>
+         )}
 
          {showForm && (
             <Card className="border-0 shadow-2xl bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl rounded-2xl overflow-hidden animate-in fade-in slide-in-from-top-4 duration-500 ring-1 ring-black/5 dark:ring-white/10">
@@ -599,12 +635,19 @@ export default function InspectionsPage() {
                                  </td>
                                  <td className="py-3 px-4 text-sm text-gray-500">{new Date(insp.date).toLocaleDateString()}</td>
                                  <td className="py-3 px-4">
-                                    <span
-                                       className={`px-2 py-1 rounded-full text-xs font-medium flex items-center gap-1 w-fit ${getStatusColor(insp.status)}`}
-                                    >
-                                       {getStatusIcon(insp.status)}
-                                       {insp.status.replace(/_/g, " ")}
-                                    </span>
+                                    <div className="space-y-1">
+                                       <span
+                                          className={`px-2 py-1 rounded-full text-xs font-bold uppercase flex items-center gap-1 w-fit ${getStatusColor(insp.status)}`}
+                                       >
+                                          {getStatusIcon(insp.status)}
+                                          {String(insp.status || "pending").replace(/_/g, " ")}
+                                       </span>
+                                       {insp.rejection_reason && (
+                                          <p className="text-[11px] text-red-600 dark:text-red-400 font-semibold max-w-[220px]">
+                                             Reason: {insp.rejection_reason}
+                                          </p>
+                                       )}
+                                    </div>
                                  </td>
                                  <td className="py-3 px-4">
                                     {insp.result && (

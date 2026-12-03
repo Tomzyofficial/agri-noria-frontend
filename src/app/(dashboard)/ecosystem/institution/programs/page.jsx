@@ -30,7 +30,10 @@ export default function ProgramsPage() {
    // Funding modal state
    const [fundingProgram, setFundingProgram] = useState(null);
    const [fundAmount, setFundAmount] = useState("");
+   const [fundInterestRate, setFundInterestRate] = useState("");
    const [isFunding, setIsFunding] = useState(false);
+   const [endingProgramId, setEndingProgramId] = useState(null);
+   const [scopeFilter, setScopeFilter] = useState("all"); // "all" | "mine"
 
    // Program Director appointment modal state
    const [appointingProgram, setAppointingProgram] = useState(null);
@@ -83,12 +86,23 @@ export default function ProgramsPage() {
       }
    };
 
-   const { data: progData, isLoading: loading, error: progError, mutate: mutatePrograms } = useSWR("/api/proxy/programs/mine", fetcher, { revalidateOnFocus: true });
    const { data: userData } = useSWR("/api/proxy/auth/verify-vendor", fetcher, { revalidateOnFocus: false });
+   const currentUser = userData?.authenticated ? { ...userData, id: userData.id || userData.userId } : null;
+   const currentRoleLower = String(currentUser?.role || "").toLowerCase().trim();
+   const isBankUser = currentRoleLower === "bank";
+   const canViewAllPrograms = ["bank", "finance", "admin", "super admin", "super_admin"].includes(currentRoleLower);
+   const programsEndpoint = userData
+      ? (canViewAllPrograms ? "/api/proxy/programs?scope=all" : "/api/proxy/programs")
+      : null;
+
+   const { data: progData, isLoading: loading, error: progError, mutate: mutatePrograms } = useSWR(programsEndpoint, fetcher, { revalidateOnFocus: true });
    const { data: enrollData, mutate: mutateEnrollments } = useSWR("/api/proxy/programs/institution/enrollments", fetcher, { revalidateOnFocus: true });
 
-   const programs = progData?.success ? (progData.data || []) : [];
-   const currentUser = userData?.authenticated ? { ...userData, id: userData.id || userData.userId } : null;
+   const allPrograms = progData?.success ? (progData.data || []) : [];
+   const isAdminUser = ["admin", "super admin", "super_admin"].includes(currentRoleLower);
+   const programs = scopeFilter === "mine" && currentUser?.id
+      ? allPrograms.filter((p) => String(p.created_by) === String(currentUser.id) || String(p.funded_by_bank_id) === String(currentUser.id))
+      : allPrograms;
 
    const enrolledFarmers = enrollData?.data?.farmers || [];
    const enrolledClusters = enrollData?.data?.clusters || [];
@@ -167,6 +181,10 @@ export default function ProgramsPage() {
 
    const handleFundSubmit = async (e) => {
       e.preventDefault();
+      if (!fundingProgram?.id) {
+         toast.error("Please select a programme to fund");
+         return;
+      }
       if (!fundAmount || isNaN(fundAmount) || parseFloat(fundAmount) <= 0) {
          toast.error("Please enter a valid funding amount");
          return;
@@ -177,13 +195,17 @@ export default function ProgramsPage() {
          const res = await fetch(`/api/proxy/programs/${fundingProgram.id}/fund`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ amount: parseFloat(fundAmount) }),
+            body: JSON.stringify({
+               amount: parseFloat(fundAmount),
+               interest_rate_pct: fundInterestRate ? parseFloat(fundInterestRate) : 0,
+            }),
          });
          const json = await res.json();
          if (res.ok && json.success) {
-            toast.success(`Successfully allocated ₦${parseFloat(fundAmount).toLocaleString()} to '${fundingProgram.name}'!`);
+            toast.success(json.message || `Successfully allocated ₦${parseFloat(fundAmount).toLocaleString()} to '${fundingProgram.name}'!`);
             setFundingProgram(null);
             setFundAmount("");
+            setFundInterestRate("");
             await loadPrograms();
          } else {
             toast.error(json.error || "Failed to fund programme.");
@@ -192,6 +214,28 @@ export default function ProgramsPage() {
          toast.error("Network error while allocating funds.");
       } finally {
          setIsFunding(false);
+      }
+   };
+
+   const handleEndAndInitiateRepayment = async (program) => {
+      setEndingProgramId(program.id);
+      try {
+         const res = await fetch(`/api/proxy/programs/${program.id}/end-and-initiate-repayment`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+         });
+         const json = await res.json();
+         if (res.ok && json.success) {
+            toast.success(json.message || "Programme ended and repayment settlement submitted for Finance approval!");
+            await loadPrograms();
+         } else {
+            toast.error(json.error || "Failed to initiate repayment");
+         }
+      } catch {
+         toast.error("Network error initiating program repayment");
+      } finally {
+         setEndingProgramId(null);
       }
    };
 
@@ -293,56 +337,77 @@ export default function ProgramsPage() {
    return (
       <div className="space-y-6">
          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-               <h1 className="text-3xl font-black text-(--foreground) flex items-center gap-3">
-                  <div className="p-2 bg-blue-600 rounded-xl text-white">
-                     <Landmark className="w-6 h-6" />
-                  </div>
-                  Institutional Programs
-               </h1>
-               <p className="text-gray-500 mt-1 font-medium">Manage and orchestrate agricultural value chain interventions and program financing.</p>
-            </div>
-            <Button
-               onClick={handleOpenCreate}
-               className="bg-blue-600 hover:bg-blue-700 text-white px-6 h-12 rounded-2xl flex items-center gap-2 shadow-lg shadow-blue-200 dark:shadow-blue-900/20 transition-all active:scale-95"
-            >
-               <Plus className="w-5 h-5" />
-               <span className="font-bold">Launch New Program</span>
-            </Button>
-         </div>
-
-         {/* Tabs */}
-         <div className="flex border-b border-gray-200 dark:border-gray-800 gap-6">
-            <button
-               onClick={() => setActiveTab("programs")}
-               className={`pb-3 font-bold text-sm transition-all flex items-center gap-2 cursor-pointer ${activeTab === "programs"
-                  ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
-                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-                  }`}
-            >
-               <Landmark className="w-4 h-4" />
-               Programs ({programs.length})
-            </button>
-            <button
-               onClick={() => setActiveTab("verifications")}
-               className={`pb-3 font-bold text-sm transition-all flex items-center gap-2 cursor-pointer ${activeTab === "verifications"
-                  ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
-                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-                  }`}
-            >
-               <ShieldCheck className="w-4 h-4" />
-               Enrollment Verifications
-               {totalPending > 0 ? (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-black bg-amber-500 text-white animate-pulse">
-                     {totalPending} Pending
-                  </span>
+               <div>
+                  <h1 className="text-3xl font-black text-(--foreground) flex items-center gap-3">
+                     <div className="p-2 bg-blue-600 rounded-xl text-white">
+                        <Landmark className="w-6 h-6" />
+                     </div>
+                     {isBankUser ? "Bank Programme Lending" : "Institutional Programs"}
+                  </h1>
+                  <p className="text-gray-500 mt-1 font-medium">
+                     {isBankUser
+                        ? "Review programme capacities, crops, and sponsor details, and fund programmes directly with your interest rate."
+                        : "Manage and orchestrate agricultural value chain interventions and program financing."}
+                  </p>
+               </div>
+               {isBankUser ? (
+                  allPrograms.length > 0 && (
+                     <Button
+                        onClick={() => {
+                           setFundingProgram(allPrograms[0]);
+                           setFundInterestRate(allPrograms[0].bank_interest_rate ? String(allPrograms[0].bank_interest_rate) : "");
+                        }}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 h-12 rounded-2xl flex items-center gap-2 shadow-lg shadow-emerald-200 dark:shadow-emerald-900/20 transition-all active:scale-95 cursor-pointer"
+                     >
+                        <Coins className="w-5 h-5" />
+                        <span className="font-bold">Fund a Programme</span>
+                     </Button>
+                  )
                ) : (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                     {enrolledFarmers.length + enrolledClusters.length}
-                  </span>
+                  <Button
+                     onClick={handleOpenCreate}
+                     className="bg-blue-600 hover:bg-blue-700 text-white px-6 h-12 rounded-2xl flex items-center gap-2 shadow-lg shadow-blue-200 dark:shadow-blue-900/20 transition-all active:scale-95"
+                  >
+                     <Plus className="w-5 h-5" />
+                     <span className="font-bold">Launch New Program</span>
+                  </Button>
                )}
-            </button>
-         </div>
+            </div>
+
+            {/* Tabs */}
+            <div className="flex border-b border-gray-200 dark:border-gray-800 gap-6">
+               <button
+                  onClick={() => setActiveTab("programs")}
+                  className={`pb-3 font-bold text-sm transition-all flex items-center gap-2 cursor-pointer ${activeTab === "programs"
+                     ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
+                     : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                     }`}
+               >
+                  <Landmark className="w-4 h-4" />
+                  Programs ({programs.length})
+               </button>
+               {!isBankUser && (
+                  <button
+                     onClick={() => setActiveTab("verifications")}
+                     className={`pb-3 font-bold text-sm transition-all flex items-center gap-2 cursor-pointer ${activeTab === "verifications"
+                        ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
+                        : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                        }`}
+                  >
+                     <ShieldCheck className="w-4 h-4" />
+                     Enrollment Verifications
+                     {totalPending > 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-black bg-amber-500 text-white animate-pulse">
+                           {totalPending} Pending
+                        </span>
+                     ) : (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                           {enrolledFarmers.length + enrolledClusters.length}
+                        </span>
+                     )}
+                  </button>
+               )}
+            </div>
 
          {activeTab === "programs" ? (
             <>
@@ -423,6 +488,30 @@ export default function ProgramsPage() {
                         <div className="inline-flex items-center gap-1 bg-gray-100 dark:bg-gray-900 p-1 rounded-xl">
                            <button
                               type="button"
+                              onClick={() => setScopeFilter("all")}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                 scopeFilter === "all"
+                                    ? "bg-white dark:bg-gray-800 text-indigo-600 shadow-xs"
+                                    : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
+                              }`}
+                           >
+                              All Programmes ({allPrograms.length})
+                           </button>
+                           <button
+                              type="button"
+                              onClick={() => setScopeFilter("mine")}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                 scopeFilter === "mine"
+                                    ? "bg-white dark:bg-gray-800 text-indigo-600 shadow-xs"
+                                    : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-200"
+                              }`}
+                           >
+                              My Funded / Created
+                           </button>
+                        </div>
+                        <div className="inline-flex items-center gap-1 bg-gray-100 dark:bg-gray-900 p-1 rounded-xl">
+                           <button
+                              type="button"
                               onClick={() => setStatusFilter("all")}
                               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                                  statusFilter === "all"
@@ -482,7 +571,7 @@ export default function ProgramsPage() {
                               <th className="px-6 py-4">Commodity & Region</th>
                               <th className="px-6 py-4">Targets</th>
                               <th className="px-6 py-4">Fund Balance</th>
-                              <th className="px-6 py-4">Program Director</th>
+                              {!isBankUser && <th className="px-6 py-4">Program Director</th>}
                               <th className="px-6 py-4 whitespace-nowrap min-w-[150px]">Status</th>
                               <th className="px-6 py-4 text-right sticky right-0 bg-gray-50 dark:bg-gray-900/90 shadow-md z-10">Actions</th>
                            </tr>
@@ -490,7 +579,7 @@ export default function ProgramsPage() {
                         <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                            {filteredPrograms.length === 0 ? (
                               <tr>
-                                 <td colSpan={7} className="text-center py-16 px-4">
+                                 <td colSpan={isBankUser ? 6 : 7} className="text-center py-16 px-4">
                                     <div className="flex flex-col items-center justify-center max-w-md mx-auto text-center space-y-3">
                                        <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-xs">
                                           <Landmark className="w-7 h-7" />
@@ -502,7 +591,7 @@ export default function ProgramsPage() {
                                           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                                              {searchTerm || statusFilter !== "all"
                                                 ? "We couldn't find any programmes matching your filter criteria. Try resetting filters."
-                                                : "No agricultural intervention programmes are currently active in this workspace. Launch a new program to start enrolling farmers and allocating input packages."}
+                                                : "No agricultural intervention programmes are currently active in this workspace."}
                                           </p>
                                        </div>
                                        {searchTerm || statusFilter !== "all" ? (
@@ -514,7 +603,7 @@ export default function ProgramsPage() {
                                           >
                                              Reset Filters
                                           </Button>
-                                       ) : (
+                                       ) : !isBankUser && (
                                           <Button
                                              onClick={handleOpenCreate}
                                              className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-2 mt-2 shadow-sm cursor-pointer"
@@ -570,53 +659,66 @@ export default function ProgramsPage() {
                                        </Button>
                                     </div>
                                  </td>
-                                 <td className="px-6 py-5">
-                                    {program.director_name ? (
-                                       <div className="space-y-1.5">
-                                          <div className="flex items-center gap-1.5 font-bold text-sm text-gray-900 dark:text-gray-100">
-                                             <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                                             {program.director_name}
-                                          </div>
-                                          <p className="text-xs text-gray-500">{program.director_email}</p>
-                                          {program.director_phone && <p className="text-[10px] text-gray-400 font-mono">{program.director_phone}</p>}
-                                          <div className="flex items-center gap-2 pt-1 flex-wrap">
-                                             <button
-                                                type="button"
-                                                onClick={() => setSelectedProgramDetails(program)}
-                                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 text-[11px] font-bold border border-emerald-300 dark:border-emerald-800 flex items-center gap-1 transition-all shadow-xs cursor-pointer"
-                                                title="Click to view Director login credentials and password"
-                                             >
-                                                <Key className="w-3 h-3 text-emerald-600" />
-                                                Credentials & Password
-                                             </button>
-                                             <button
-                                                type="button"
-                                                onClick={() => {
-                                                   setDirectorForm({ fname: "", lname: "", email: "", phone: "", password: "", sendEmail: true });
-                                                   setAppointingProgram(program);
-                                                }}
-                                                className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline font-bold cursor-pointer"
-                                             >
-                                                Reassign &rarr;
-                                             </button>
-                                          </div>
-                                       </div>
-                                    ) : (
-                                       <div>
-                                          <button
-                                             type="button"
-                                             onClick={() => {
-                                                setDirectorForm({ fname: "", lname: "", email: "", phone: "", password: "", sendEmail: true });
-                                                setAppointingProgram(program);
-                                             }}
-                                             className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 text-xs font-black uppercase tracking-wider border border-amber-200 dark:border-amber-800 flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
-                                          >
-                                             <UserCheck className="w-3.5 h-3.5" /> Appoint Director
-                                          </button>
-                                          <p className="text-[10px] text-gray-400 mt-1">Pending appointment</p>
-                                       </div>
-                                    )}
-                                 </td>
+                                 {!isBankUser && (
+                                    <td className="px-6 py-5">
+                                       {(() => {
+                                          const canManageProgram = isAdminUser || String(program.created_by || "") === String(currentUser?.id || "");
+                                          if (program.director_name) {
+                                             return (
+                                                <div className="space-y-1.5">
+                                                   <div className="flex items-center gap-1.5 font-bold text-sm text-gray-900 dark:text-gray-100">
+                                                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                                                      {program.director_name}
+                                                   </div>
+                                                   {canManageProgram && program.director_email && <p className="text-xs text-gray-500">{program.director_email}</p>}
+                                                   {canManageProgram && program.director_phone && <p className="text-[10px] text-gray-400 font-mono">{program.director_phone}</p>}
+                                                   {canManageProgram && (
+                                                      <div className="flex items-center gap-2 pt-1 flex-wrap">
+                                                         <button
+                                                            type="button"
+                                                            onClick={() => setSelectedProgramDetails(program)}
+                                                            className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 text-[11px] font-bold border border-emerald-300 dark:border-emerald-800 flex items-center gap-1 transition-all shadow-xs cursor-pointer"
+                                                            title="Click to view Director login credentials and password"
+                                                         >
+                                                            <Key className="w-3 h-3 text-emerald-600" />
+                                                            Credentials & Password
+                                                         </button>
+                                                         <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                               setDirectorForm({ fname: "", lname: "", email: "", phone: "", password: "", sendEmail: true });
+                                                               setAppointingProgram(program);
+                                                            }}
+                                                            className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline font-bold cursor-pointer"
+                                                         >
+                                                            Reassign &rarr;
+                                                         </button>
+                                                      </div>
+                                                   )}
+                                                </div>
+                                             );
+                                          }
+                                          if (!canManageProgram) {
+                                             return <span className="text-xs text-gray-400 italic">Pending sponsor appointment</span>;
+                                          }
+                                          return (
+                                             <div>
+                                                <button
+                                                   type="button"
+                                                   onClick={() => {
+                                                      setDirectorForm({ fname: "", lname: "", email: "", phone: "", password: "", sendEmail: true });
+                                                      setAppointingProgram(program);
+                                                   }}
+                                                   className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 text-xs font-black uppercase tracking-wider border border-amber-200 dark:border-amber-800 flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+                                                >
+                                                   <UserCheck className="w-3.5 h-3.5" /> Appoint Director
+                                                </button>
+                                                <p className="text-[10px] text-gray-400 mt-1">Pending appointment</p>
+                                             </div>
+                                          );
+                                       })()}
+                                    </td>
+                                 )}
                                   <td className="px-6 py-5 whitespace-nowrap min-w-[150px]">
                                      {program.status === 'active' ? (
                                         <div className="inline-flex flex-col items-start">
@@ -638,25 +740,39 @@ export default function ProgramsPage() {
                                   </td>
                                  <td className="px-6 py-5 text-right sticky right-0 bg-white dark:bg-gray-950 shadow-md z-10">
                                     <div className="flex items-center justify-end gap-2">
+                                       {!isBankUser && program.status !== "completed" && (
+                                          <Button
+                                             type="button"
+                                             onClick={() => handleEndAndInitiateRepayment(program)}
+                                             disabled={endingProgramId === program.id}
+                                             size="sm"
+                                             className="h-8 px-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition-all cursor-pointer"
+                                             title="End programme & initiate repayment settlement"
+                                          >
+                                             {endingProgramId === program.id ? "..." : "End & Repay"}
+                                          </Button>
+                                       )}
                                        <Button
                                           type="button"
                                           onClick={() => setSelectedProgramDetails(program)}
                                           size="sm"
                                           className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
-                                          title="View Program Details & Director Credentials"
+                                          title="View Program Details"
                                        >
                                           <Eye className="w-3.5 h-3.5" /> Details
                                        </Button>
-                                       <Button
-                                          type="button"
-                                          onClick={() => handleOpenEdit(program)}
-                                          variant="outline"
-                                          size="sm"
-                                          className="h-8 px-2.5 rounded-lg border-gray-200 hover:bg-gray-100 text-gray-700 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-800 text-xs font-bold transition-all cursor-pointer"
-                                          title="Edit Program"
-                                       >
-                                          <Edit3 className="w-3.5 h-3.5" />
-                                       </Button>
+                                       {!isBankUser && (
+                                          <Button
+                                             type="button"
+                                             onClick={() => handleOpenEdit(program)}
+                                             variant="outline"
+                                             size="sm"
+                                             className="h-8 px-2.5 rounded-lg border-gray-200 hover:bg-gray-100 text-gray-700 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-800 text-xs font-bold transition-all cursor-pointer"
+                                             title="Edit Program"
+                                          >
+                                             <Edit3 className="w-3.5 h-3.5" />
+                                          </Button>
+                                       )}
                                     </div>
                                  </td>
                               </tr>
@@ -898,14 +1014,14 @@ export default function ProgramsPage() {
          {/* Fund Programme Modal */}
          {fundingProgram && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-               <div className="bg-white dark:bg-gray-900 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 border border-gray-100 dark:border-gray-800">
+               <div className="bg-white dark:bg-gray-900 w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 border border-gray-100 dark:border-gray-800 max-h-[92vh] overflow-y-auto">
                   <div className="p-6 bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex justify-between items-center">
                      <div className="flex items-center gap-3">
                         <div className="p-3 rounded-2xl bg-white/20 text-white">
                            <Coins className="w-6 h-6" />
                         </div>
                         <div>
-                           <h3 className="text-xl font-black">Fund Programme</h3>
+                           <h3 className="text-xl font-black">Fund Programme Directly</h3>
                            <p className="text-xs text-emerald-100 font-medium mt-0.5">{fundingProgram.name}</p>
                         </div>
                      </div>
@@ -918,29 +1034,94 @@ export default function ProgramsPage() {
                      </Button>
                   </div>
 
-                  <form onSubmit={handleFundSubmit} className="p-6 space-y-6">
-                     <div className="p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/50 space-y-2">
-                        <div className="flex justify-between text-xs font-semibold text-gray-600 dark:text-gray-400">
+                  <form onSubmit={handleFundSubmit} className="p-6 space-y-5">
+                     {/* All Programmes Dropdown */}
+                     <div className="space-y-1.5">
+                        <label className="text-xs font-black uppercase text-gray-500 tracking-wider">Select Programme (All Ecosystem Programmes)</label>
+                        <select
+                           value={fundingProgram.id}
+                           onChange={(e) => {
+                              const picked = allPrograms.find((p) => String(p.id) === e.target.value);
+                              if (picked) {
+                                 setFundingProgram(picked);
+                                 setFundInterestRate(picked.bank_interest_rate ? String(picked.bank_interest_rate) : "");
+                              }
+                           }}
+                           className="w-full h-11 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-950 text-sm font-bold text-gray-900 dark:text-white"
+                        >
+                           {allPrograms.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                 {p.name} — {p.commodity || "Crop"} ({p.region || "National"}) • Sponsor: {p.institution_name || p.creator_name || "Partner"}
+                              </option>
+                           ))}
+                        </select>
+                     </div>
+
+                     {/* Programme Details & Creator Info */}
+                     <div className="p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/50 space-y-2.5 text-xs">
+                        <div className="flex justify-between">
+                           <span className="text-gray-500 font-semibold">Created / Sponsored By</span>
+                           <span className="font-black text-gray-900 dark:text-white">
+                              {fundingProgram.institution_name || fundingProgram.creator_name || "Institutional Sponsor"}
+                              {fundingProgram.creator_role ? ` (${fundingProgram.creator_role})` : ""}
+                           </span>
+                        </div>
+                        <div className="flex justify-between">
+                           <span className="text-gray-500 font-semibold">Crops & Region</span>
+                           <span className="font-bold text-gray-800 dark:text-gray-200 capitalize">
+                              {fundingProgram.commodity || "Mixed Crops"} · {fundingProgram.region || "National"}
+                           </span>
+                        </div>
+                        <div className="flex justify-between">
+                           <span className="text-gray-500 font-semibold">Capacity</span>
+                           <span className="font-bold text-gray-800 dark:text-gray-200">
+                              {fundingProgram.enrolled_farmers || 0} / {fundingProgram.target_farmers || 0} Farmers · {fundingProgram.target_hectares || 0} Ha
+                           </span>
+                        </div>
+                        <div className="flex justify-between font-semibold text-gray-600 dark:text-gray-400 pt-1.5 border-t border-gray-200 dark:border-gray-700">
                            <span>Current Programme Fund</span>
                            <span className="text-emerald-600 dark:text-emerald-400 font-black">₦{parseFloat(fundingProgram.wallet_balance || 0).toLocaleString()}</span>
                         </div>
-                        <div className="text-[11px] text-gray-500 dark:text-gray-400 pt-2 border-t border-gray-200 dark:border-gray-700">
-                           Funds will be directly deducted from your institutional entity wallet and allocated exclusively to settlements and input financing for this programme.
+                     </div>
+
+                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                           <label className="text-xs font-black uppercase text-gray-500 tracking-wider">Amount to Fund (NGN)</label>
+                           <Input
+                              type="number"
+                              required
+                              placeholder="e.g. 5000000"
+                              value={fundAmount}
+                              onChange={(e) => setFundAmount(e.target.value)}
+                              className="h-12 rounded-xl text-base font-black text-gray-900 dark:text-white"
+                              autoFocus
+                           />
+                        </div>
+                        <div className="space-y-1.5">
+                           <label className="text-xs font-black uppercase text-gray-500 tracking-wider">
+                              {isBankUser ? "Bank Interest / Profit (%)" : "Interest Rate (%)"}
+                           </label>
+                           <Input
+                              type="number"
+                              step="0.1"
+                              min="0"
+                              max="100"
+                              placeholder="e.g. 12.5"
+                              value={fundInterestRate}
+                              onChange={(e) => setFundInterestRate(e.target.value)}
+                              className="h-12 rounded-xl text-base font-black text-blue-600 dark:text-blue-400"
+                           />
                         </div>
                      </div>
 
-                     <div className="space-y-2">
-                        <label className="text-xs font-black uppercase text-gray-500 tracking-wider">Amount to Allocate (NGN)</label>
-                        <Input
-                           type="number"
-                           required
-                           placeholder="e.g. 5000000"
-                           value={fundAmount}
-                           onChange={(e) => setFundAmount(e.target.value)}
-                           className="h-12 rounded-xl text-lg font-black text-gray-900 dark:text-white"
-                           autoFocus
-                        />
-                     </div>
+                     {fundAmount && parseFloat(fundAmount) > 0 && (
+                        <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs flex items-center justify-between">
+                           <span className="font-bold text-blue-800 dark:text-blue-300">Projected Profit ({parseFloat(fundInterestRate || 0)}%)</span>
+                           <span className="font-black text-base text-blue-700 dark:text-blue-200">
+                              +₦{((parseFloat(fundAmount) * parseFloat(fundInterestRate || 0)) / 100).toLocaleString()}
+                           </span>
+                        </div>
+                     )}
 
                      <div className="flex gap-3 pt-2">
                         <Button
@@ -1268,7 +1449,8 @@ export default function ProgramsPage() {
                   </div>
 
                   <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
-                     {/* 1. PROGRAM DIRECTOR CREDENTIALS (KEY FOCUS) */}
+                     {/* 1. PROGRAM DIRECTOR CREDENTIALS (HIDDEN FOR BANK) */}
+                     {!isBankUser && (
                      <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/50 dark:from-amber-950/30 dark:to-orange-950/20 border-2 border-amber-200 dark:border-amber-800/60 space-y-4">
                         <div className="flex items-center justify-between">
                            <div className="flex items-center gap-2.5">
@@ -1291,7 +1473,11 @@ export default function ProgramsPage() {
                            )}
                         </div>
 
-                        {selectedProgramDetails.director_name || selectedProgramDetails.program_director_id ? (
+                        {(!isAdminUser && String(selectedProgramDetails.created_by || "") !== String(currentUser?.id || "")) ? (
+                           <div className="p-4 rounded-xl bg-white dark:bg-gray-800 border border-amber-200 dark:border-amber-800/40 text-xs text-gray-600 dark:text-gray-300">
+                              Director: <strong className="text-gray-900 dark:text-white">{selectedProgramDetails.director_name || "Pending appointment"}</strong>. Login credentials are restricted to the sponsoring organization.
+                           </div>
+                        ) : selectedProgramDetails.director_name || selectedProgramDetails.program_director_id ? (
                            <div className="space-y-3">
                               <div className="p-4 rounded-xl bg-white dark:bg-gray-800/90 border border-amber-200 dark:border-amber-800/40 space-y-2.5 text-xs font-mono">
                                  <div className="flex justify-between items-center border-b border-gray-100 dark:border-gray-700/60 pb-2">
@@ -1431,6 +1617,7 @@ export default function ProgramsPage() {
                            </div>
                         )}
                      </div>
+                     )}
 
                      {/* 2. INSTITUTION DETAILS */}
                      <div className="p-5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 space-y-3">
@@ -1506,16 +1693,18 @@ export default function ProgramsPage() {
                         <Coins className="w-3.5 h-3.5" /> Fund Program
                      </Button>
                      <div className="flex items-center gap-2">
-                        <Button
-                           onClick={() => {
-                              handleOpenEdit(selectedProgramDetails);
-                              setSelectedProgramDetails(null);
-                           }}
-                           variant="outline"
-                           className="h-9 px-3 rounded-xl font-bold text-xs cursor-pointer"
-                        >
-                           <Edit3 className="w-3.5 h-3.5" /> Edit Program
-                        </Button>
+                        {!isBankUser && (
+                           <Button
+                              onClick={() => {
+                                 handleOpenEdit(selectedProgramDetails);
+                                 setSelectedProgramDetails(null);
+                              }}
+                              variant="outline"
+                              className="h-9 px-3 rounded-xl font-bold text-xs cursor-pointer"
+                           >
+                              <Edit3 className="w-3.5 h-3.5" /> Edit Program
+                           </Button>
+                        )}
                         <Button
                            onClick={() => {
                               setSelectedProgramDetails(null);

@@ -112,19 +112,6 @@ function LogisticsLayoutInner({ children }) {
     return () => clearInterval(interval);
   }, [pathname, router]);
 
-  // If on onboarding route, render cleanly full width
-  if (pathname?.includes("/onboarding")) {
-    return <div className="min-h-screen bg-(--background)">{children}</div>;
-  }
-
-  useEffect(() => {
-    navMenu.forEach((item) => {
-      if (item.href) {
-        try { router.prefetch(item.href); } catch {}
-      }
-    });
-  }, [navMenu, router]);
-
   const navMenu = [
     {
       label: "Dashboard",
@@ -151,6 +138,21 @@ function LogisticsLayoutInner({ children }) {
       restricted: false,
     },
   ];
+
+  useEffect(() => {
+    if (pathname?.includes("/onboarding")) return;
+    navMenu.forEach((item) => {
+      if (item.href) {
+        try { router.prefetch(item.href); } catch {}
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, router]);
+
+  // If on onboarding route, render cleanly full width
+  if (pathname?.includes("/onboarding")) {
+    return <div className="min-h-screen bg-(--background)">{children}</div>;
+  }
 
   const isPendingKyc =
     (!sessionData ||
@@ -206,7 +208,10 @@ function LogisticsLayoutInner({ children }) {
             </div>
             {navMenu.map((item) => {
               const currentTarget = activeMenuHref || pathname;
-              const isActive = currentTarget === item.href || (item.href.length > 18 && currentTarget.startsWith(item.href));
+              const isActive =
+                item.href === "/ecosystem/logistics"
+                  ? currentTarget === "/ecosystem/logistics" || currentTarget === "/ecosystem/logistics/"
+                  : currentTarget === item.href || currentTarget.startsWith(item.href + "/");
               const isItemNavigating = navigatingHref === item.href;
               const isLocked = !isApproved && item.restricted;
 

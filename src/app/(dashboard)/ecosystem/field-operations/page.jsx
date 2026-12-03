@@ -32,6 +32,7 @@ export default function FieldOperationsDashboard() {
    const [isSaving, setIsSaving] = useState(false);
    const [uploadingImageFor, setUploadingImageFor] = useState(null);
    const [verifications, setVerifications] = useState([]);
+   const [submittedInspections, setSubmittedInspections] = useState([]);
    const [assignments, setAssignments] = useState([]);
    const [assignmentForm, setAssignmentForm] = useState({ officerId: "", community: "", ward: "", lga: "", zone: "", target: "" });
    const [userRole, setUserRole] = useState(null);
@@ -130,15 +131,17 @@ export default function FieldOperationsDashboard() {
    const fetchInitialData = async () => {
       try {
          setLoading(true);
-         const [statsRes, clustersRes, assignmentsRes, sessionRes, farmersRes, assignedProgRes] = await Promise.all([
+         const [statsRes, clustersRes, assignmentsRes, sessionRes, farmersRes, assignedProgRes, inspRes] = await Promise.all([
             fetch("/api/proxy/pipeline/stats"),
             fetch("/api/proxy/pipeline/clusters"),
             fetch("/api/proxy/field-operations/work-assignments"),
             fetch("/api/proxy/auth/verify-vendor"),
             fetch("/api/proxy/field-operations/farmers"),
-            fetch("/api/proxy/field-operations/assigned-programs")
+            fetch("/api/proxy/field-operations/assigned-programs"),
+            fetch("/api/proxy/field-operations/inspections")
          ]);
          if (statsRes.ok) { const d = await statsRes.json(); setStats(d.data || {}); }
+         if (inspRes.ok) { const d = await inspRes.json(); setSubmittedInspections(d.data || []); }
          if (assignmentsRes.ok) { const d = await assignmentsRes.json(); setAssignments(d.data || []); }
          if (sessionRes.ok) { 
             const d = await sessionRes.json(); 
@@ -530,6 +533,42 @@ export default function FieldOperationsDashboard() {
                            </CardContent>
                         </Card>
                      </div>
+
+                     {/* Rejected Inspection Alerts on Field Officer Dashboard */}
+                     {submittedInspections.filter((i) => String(i.status || "").toLowerCase() === "rejected").length > 0 && (
+                        <Card className="border border-red-200 dark:border-red-800/60 bg-red-50/80 dark:bg-red-950/30 rounded-3xl p-6 space-y-3">
+                           <div className="flex items-center justify-between gap-3 flex-wrap">
+                              <div className="flex items-center gap-2 text-red-700 dark:text-red-300 font-black text-sm uppercase tracking-wider">
+                                 <ShieldAlert className="w-5 h-5" />
+                                 <span>Rejected Field Inspection Reports ({submittedInspections.filter((i) => String(i.status || "").toLowerCase() === "rejected").length})</span>
+                              </div>
+                              <Link
+                                 href="/ecosystem/field-operations/inspections"
+                                 className="px-4 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+                              >
+                                 Open Farm Inspections
+                              </Link>
+                           </div>
+                           <div className="space-y-2">
+                              {submittedInspections
+                                 .filter((i) => String(i.status || "").toLowerCase() === "rejected")
+                                 .slice(0, 4)
+                                 .map((rj) => (
+                                    <div key={rj.id} className="p-3 rounded-2xl bg-white dark:bg-gray-900 border border-red-100 dark:border-red-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                                       <div>
+                                          <p className="font-bold text-gray-900 dark:text-white">{rj.farmerName || "Farmer"} • {rj.cropType || "Farm Inspection"}</p>
+                                          <p className="text-red-600 dark:text-red-400 font-semibold mt-0.5">
+                                             Rejection Reason: {rj.rejection_reason || "Please review and resubmit with complete evidence."}
+                                          </p>
+                                       </div>
+                                       <span className="px-2.5 py-1 rounded-full bg-red-100 text-red-700 text-[10px] font-black uppercase self-start sm:self-center">
+                                          REJECTED
+                                       </span>
+                                    </div>
+                                 ))}
+                           </div>
+                        </Card>
+                     )}
 
                      {/* Assigned Programs Preview Banner */}
                      {assignedPrograms.length > 0 && (

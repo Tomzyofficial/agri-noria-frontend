@@ -156,7 +156,7 @@ export function RegisterForm() {
                setEcosystemSettings((prev) => ({ ...prev, ...json.data }));
             }
          })
-         .catch(() => {});
+         .catch(() => { });
    }, []);
 
    const totalSteps = 2;
@@ -288,7 +288,7 @@ export function RegisterForm() {
          return;
       }
 
-            setIsLoading(true);
+      setIsLoading(true);
       try {
          const res = await registerBridge(normalizedData);
 
@@ -368,7 +368,18 @@ export function RegisterForm() {
                   } else if (["insurance", "insurance firm"].includes(normRole)) {
                      router.push("/ecosystem/insurance/onboarding");
                      redirected = true;
-                  } else if (["producer association", "cooperative", "research institution", "ngo"].includes(normRole)) {
+                  } else if ([
+                     "government",
+                     "bank",
+                     "dfi",
+                     "commodity board",
+                     "commodity_board",
+                     "institution",
+                     "producer association",
+                     "cooperative",
+                     "research institution",
+                     "ngo",
+                  ].includes(normRole)) {
                      router.push("/ecosystem/institution/onboarding");
                      redirected = true;
                   } else {
@@ -386,9 +397,26 @@ export function RegisterForm() {
 
          if (!redirected) {
             const role = normalizedData.role;
+            const normFallbackRole = (role || "").toLowerCase().trim();
             const workspace = normalizedData.workspace;
-            if (workspace?.toLowerCase() === "ecosystem" && role === "distributor") {
+            if (workspace?.toLowerCase() === "ecosystem" && normFallbackRole === "distributor") {
                router.push("/ecosystem/distributor/onboarding");
+            } else if (
+               workspace?.toLowerCase() === "ecosystem" &&
+               [
+                  "government",
+                  "bank",
+                  "dfi",
+                  "commodity board",
+                  "commodity_board",
+                  "institution",
+                  "producer association",
+                  "cooperative",
+                  "research institution",
+                  "ngo",
+               ].includes(normFallbackRole)
+            ) {
+               router.push("/ecosystem/institution/onboarding");
             } else {
                router.push(resolveRedirectPath(role, workspace));
             }
@@ -457,9 +485,8 @@ export function RegisterForm() {
                                     <button
                                        key={workspace.id}
                                        type="button"
-                                       className={`w-full text-left p-4 rounded-2xl border-2 transition-all flex items-center justify-between group ${
-                                          isEcosystemBlocked ? "border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 opacity-80 cursor-not-allowed" : "border-emerald-50 dark:border-gray-800 bg-emerald-50/30 dark:bg-gray-900/40 hover:border-emerald-500 dark:hover:border-emerald-500 hover:bg-emerald-50/60"
-                                       }`}
+                                       className={`w-full text-left p-4 rounded-2xl border-2 transition-all flex items-center justify-between group ${isEcosystemBlocked ? "border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/20 opacity-80 cursor-not-allowed" : "border-emerald-50 dark:border-gray-800 bg-emerald-50/30 dark:bg-gray-900/40 hover:border-emerald-500 dark:hover:border-emerald-500 hover:bg-emerald-50/60"
+                                          }`}
                                        onClick={() => handleWorkspaceSelect(workspace.id)}
                                     >
                                        <div className="space-y-1">

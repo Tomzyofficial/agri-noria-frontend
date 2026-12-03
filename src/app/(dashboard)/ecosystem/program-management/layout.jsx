@@ -106,7 +106,7 @@ function ProgramManagementLayoutInner({ children }) {
     checkSession();
     const interval = setInterval(checkSession, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [pathname]);
 
   // Instant in-memory route boundary & permission guard based on active session
   useEffect(() => {
@@ -116,6 +116,24 @@ function ProgramManagementLayoutInner({ children }) {
     const isSuperv = roleStr.includes("supervisor");
     const isDir = roleStr.includes("director") || (!isSuperv && (roleStr === "program director" || roleStr === "director"));
     const approved = sessionData?.approval_status === "approved";
+
+    const onboardingStatus = String(sessionData?.onboarding_status || "").toLowerCase();
+    const hasSubmittedOnboarding =
+      sessionData?.has_onboarded === true ||
+      sessionData?.has_draft === true ||
+      ["unverified", "submitted", "completed", "verified"].includes(onboardingStatus) ||
+      approved;
+    if ((isSuperv || isDir) && !hasSubmittedOnboarding && !pathname?.includes("/onboarding")) {
+      toast.info("Please complete your onboarding & KYC verification before continuing.");
+      router.replace("/ecosystem/program-management/onboarding");
+      return;
+    }
+    const searchParams = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const isDossierView = searchParams?.get("view") === "dossier";
+    if ((isSuperv || isDir) && hasSubmittedOnboarding && pathname?.includes("/onboarding") && !isDossierView) {
+      router.replace("/ecosystem/program-management");
+      return;
+    }
 
     // 1. Role boundaries
     // Cluster Supervisors cannot access Director governance areas
@@ -168,11 +186,6 @@ function ProgramManagementLayoutInner({ children }) {
       }
     }
   }, [pathname, sessionData, router]);
-
-  // If on onboarding route, render cleanly full width (matching storage & logistics)
-  if (pathname?.includes("/onboarding")) {
-    return <div className="min-h-screen bg-(--background)">{children}</div>;
-  }
 
   const userRole = (sessionData?.role || "").toLowerCase();
   const isSupervisor = userRole.includes("supervisor");
@@ -331,12 +344,19 @@ function ProgramManagementLayoutInner({ children }) {
 
   // Warm / prefetch all permitted visible navigation routes on mount
   useEffect(() => {
+    if (pathname?.includes("/onboarding")) return;
     visibleNavMenu.forEach((item) => {
       if (item.href) {
         try { router.prefetch(item.href); } catch {}
       }
     });
-  }, [visibleNavMenu, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, userRole, router]);
+
+  // If on onboarding route, render cleanly full width (matching storage & logistics)
+  if (pathname?.includes("/onboarding")) {
+    return <div className="min-h-screen bg-(--background)">{children}</div>;
+  }
 
   const isPendingKyc =
     (!sessionData?.onboarding_status ||
