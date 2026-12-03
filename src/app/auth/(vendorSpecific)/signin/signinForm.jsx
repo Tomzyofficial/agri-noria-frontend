@@ -176,18 +176,18 @@ export function SigninForm() {
                         <Label htmlFor="email" className="block text-left text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300">
                            Email Address
                         </Label>
-                        <Input 
-                           autoFocus 
-                           id="email" 
-                           type="email" 
-                           autoComplete="email" 
-                           className={`h-12 rounded-xl border-gray-200 dark:border-gray-800 focus:border-emerald-500 dark:focus:border-emerald-500 ${isLoading ? "opacity-50" : ""}`} 
-                           disabled={isLoading} 
-                           placeholder="farmer@agrinoria.eco" 
-                           name="email" 
-                           value={formData.email} 
-                           onChange={handleInputChange} 
-                           required 
+                        <Input
+                           autoFocus
+                           id="email"
+                           type="email"
+                           autoComplete="email"
+                           className={`h-12 rounded-xl border-gray-200 dark:border-gray-800 focus:border-emerald-500 dark:focus:border-emerald-500 ${isLoading ? "opacity-50" : ""}`}
+                           disabled={isLoading}
+                           placeholder="farmer@agrinoria.eco"
+                           name="email"
+                           value={formData.email}
+                           onChange={handleInputChange}
+                           required
                         />
                         {errors.err?.email && (
                            <p className="text-start text-rose-500 text-xs font-bold mt-1">
@@ -207,21 +207,21 @@ export function SigninForm() {
                            </Link>
                         </div>
                         <div className="relative">
-                           <Input 
-                              id="password" 
-                              autoComplete="current-password" 
-                              className={`h-12 rounded-xl pr-11 border-gray-200 dark:border-gray-800 focus:border-emerald-500 dark:focus:border-emerald-500 ${isLoading ? "opacity-50" : ""}`} 
-                              type={showPassword ? "text" : "password"} 
-                              disabled={isLoading} 
-                              placeholder="Enter your password" 
-                              value={formData.password} 
-                              name="password" 
-                              onChange={handleInputChange} 
-                              required 
+                           <Input
+                              id="password"
+                              autoComplete="current-password"
+                              className={`h-12 rounded-xl pr-11 border-gray-200 dark:border-gray-800 focus:border-emerald-500 dark:focus:border-emerald-500 ${isLoading ? "opacity-50" : ""}`}
+                              type={showPassword ? "text" : "password"}
+                              disabled={isLoading}
+                              placeholder="Enter your password"
+                              value={formData.password}
+                              name="password"
+                              onChange={handleInputChange}
+                              required
                            />
-                           <button 
-                              type="button" 
-                              className="absolute cursor-pointer right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition" 
+                           <button
+                              type="button"
+                              className="absolute cursor-pointer right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
                               onClick={() => setShowPassword(!showPassword)}
                               tabIndex={-1}
                               aria-label={showPassword ? "Hide password" : "Show password"}
@@ -264,8 +264,8 @@ export function SigninForm() {
 
                      {/* Sign In Button */}
                      <div className="pt-2">
-                        <button 
-                           type="submit" 
+                        <button
+                           type="submit"
                            disabled={isLoading}
                            className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl py-3.5 px-6 font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-600/25 hover:shadow-emerald-600/35 hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                         >
