@@ -260,7 +260,7 @@ body {
    color: var(--foreground);
 }
 
-header {
+header:not(.ecosystem-header) {
    position: fixed;
    top: 0;
    left: 0;

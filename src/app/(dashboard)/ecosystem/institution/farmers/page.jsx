@@ -790,96 +790,94 @@ export default function FarmersRegistryPage() {
   });
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
-      {/* Header Section */}
-      <div className="relative">
-        <div className="absolute -top-10 -left-10 w-40 h-40 bg-blue-500/20 dark:bg-blue-600/20 rounded-full blur-3xl" />
-        <div className="absolute -top-10 right-10 w-40 h-40 bg-indigo-500/20 dark:bg-indigo-600/20 rounded-full blur-3xl" />
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
+      {/* Tier 1: Page Title + Primary Actions */}
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-gray-900 dark:text-white">
+            {accountType === "cooperative" ? "Cooperative Members & Directory" :
+              accountType === "producer association" ? "Producer Directory & Farmers" :
+                accountType === "research institution" ? "Participating Research Farmers" :
+                  "Farmer Directory & Members"}
+          </h1>
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] mt-1.5 text-blue-600 dark:text-blue-400">
+            {accountType === "cooperative" ? "Registered Cooperative Farmers • Dedicated Institution Cluster Access" :
+              accountType === "producer association" ? "Associated Agricultural Producers • Dedicated Institution Cluster Access" :
+                accountType === "research institution" ? "Participating Trial Farmers & Cohorts • Dedicated Institution Cluster Access" :
+                  "Verified Master Agricultural Identities (Single Digital ID)"}
+          </p>
+        </div>
 
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 className="text-4xl font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-gray-900 to-gray-600 dark:from-white dark:to-gray-400">
-              {accountType === "cooperative" ? "Cooperative Members & Directory" :
-                accountType === "producer association" ? "Producer Directory & Farmers" :
-                  accountType === "research institution" ? "Participating Research Farmers" :
-                    "Farmer Directory & Members"}
-            </h1>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] mt-2 text-blue-600 dark:text-blue-400">
-              {accountType === "cooperative" ? "Registered Cooperative Farmers • Dedicated Institution Cluster Access" :
-                accountType === "producer association" ? "Associated Agricultural Producers • Dedicated Institution Cluster Access" :
-                  accountType === "research institution" ? "Participating Trial Farmers & Cohorts • Dedicated Institution Cluster Access" :
-                    "Verified Master Agricultural Identities (Single Digital ID)"}
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownloadSampleCsv}
+            title="Download sample CSV onboarding template"
+            className="h-10 px-3.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-gray-900/90 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-bold text-gray-700 dark:text-gray-200 shadow-xs inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Download size={15} className="text-emerald-500" />
+            <span>Sample CSV</span>
+          </button>
 
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="relative group max-w-xs w-full sm:w-auto">
-              <Search className="absolute left-4 top-3.5 w-4 h-4 text-gray-500 dark:text-gray-400" />
-              <Input
-                placeholder="Search name, phone, crop..."
-                className="pl-11 h-12 rounded-xl bg-white/80 dark:bg-gray-950/80 backdrop-blur-sm border-gray-200/50 dark:border-white/10 text-gray-900 dark:text-gray-100 placeholder:text-gray-500"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+          <button
+            type="button"
+            onClick={() => { setShowQueueModal(true); fetchImportJobs(); }}
+            className="h-10 px-3.5 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-gray-900/90 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-bold text-gray-700 dark:text-gray-200 shadow-xs inline-flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <History size={15} className="text-blue-500" />
+            <span>Import Queue &amp; History</span>
+            {importJobs.filter(j => ["queued", "processing"].includes(j.status)).length > 0 && (
+              <span className="flex items-center justify-center px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black animate-pulse">
+                {importJobs.filter(j => ["queued", "processing"].includes(j.status)).length} active
+              </span>
+            )}
+          </button>
 
-            <Button
-              type="button"
-              onClick={handleDownloadSampleCsv}
-              variant="outline"
-              title="Download sample CSV onboarding template"
-              className="h-12 border-gray-200/80 dark:border-white/10 rounded-xl px-4 flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-white/5 whitespace-nowrap font-bold text-gray-700 dark:text-gray-200"
-            >
-              <Download size={18} className="text-emerald-500" />
-              <span>Sample CSV</span>
-            </Button>
-
-            <Button
-              onClick={() => { setShowQueueModal(true); fetchImportJobs(); }}
-              variant="outline"
-              className="h-12 border-gray-200/80 dark:border-white/10 rounded-xl px-4 flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-white/5 whitespace-nowrap font-bold text-gray-700 dark:text-gray-200"
-            >
-              <History size={18} className="text-blue-500" />
-              <span>Import Queue & History</span>
-              {importJobs.filter(j => ["queued", "processing"].includes(j.status)).length > 0 && (
-                <span className="flex items-center justify-center px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black animate-pulse">
-                  {importJobs.filter(j => ["queued", "processing"].includes(j.status)).length} active
-                </span>
-              )}
-            </Button>
-
-            <Button
-              onClick={() => setShowAddModal(true)}
-              className="h-12 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl px-5 flex items-center gap-2 shadow-lg shadow-blue-600/20 whitespace-nowrap"
-            >
-              <UserPlus size={18} /> Onboard Member / Role
-            </Button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/20 inline-flex items-center gap-2 transition-all whitespace-nowrap cursor-pointer"
+          >
+            <UserPlus size={16} />
+            <span>Onboard Member / Role</span>
+          </button>
         </div>
       </div>
 
-      {/* Role Filter Pills */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {[
-          { id: "all", label: `All Identities (${data.length})` },
-          { id: "farmer", label: "Farmers" },
-          { id: "field officer", label: "Field Officers" },
-          { id: "agronomist", label: "Agronomists" },
-          { id: "cluster", label: "Clusters & Supervisors" },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setRoleFilter(tab.id)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              roleFilter === tab.id
-                ? "bg-blue-600 text-white shadow-sm"
-                : "bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-50"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Tier 2: Role Filter Pills + Search Toolbar */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-3 rounded-2xl bg-white/80 dark:bg-gray-950/60 border border-gray-200/70 dark:border-white/10 shadow-xs">
+        <div className="flex items-center gap-2 flex-wrap">
+          {[
+            { id: "all", label: `All Identities (${data.length})` },
+            { id: "farmer", label: "Farmers" },
+            { id: "field officer", label: "Field Officers" },
+            { id: "agronomist", label: "Agronomists" },
+            { id: "cluster", label: "Clusters & Supervisors" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setRoleFilter(tab.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                roleFilter === tab.id
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "bg-gray-100/80 dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200/80 dark:border-gray-800 hover:bg-gray-200/70 dark:hover:bg-gray-800"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full md:w-72 lg:w-80 shrink-0">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+          <Input
+            placeholder="Search name, phone, crop..."
+            className="w-full pl-10 pr-4 h-10 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-white/10 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
       </div>
 
       {/* Active Background Queue Tracking Banner (Live Progress, No Freeze) */}
@@ -1011,7 +1009,7 @@ export default function FarmersRegistryPage() {
 
       {/* Main Card */}
       <Card className="relative overflow-hidden border-0 bg-white/60 dark:bg-gray-950/40 backdrop-blur-2xl shadow-xl shadow-gray-200/50 dark:shadow-black/50 rounded-2xl ring-1 ring-gray-200/50 dark:ring-white/10">
-        <CardHeader className="border-b border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02] flex flex-row items-center justify-between">
+        <CardHeader className="border-b border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02] flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-lg font-bold flex items-center gap-2">
             <UserCircle2 className="w-5 h-5 text-blue-500" />
             Registered Members <span className="ml-2 px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 text-xs">{filteredData.length}</span>
@@ -1032,17 +1030,17 @@ export default function FarmersRegistryPage() {
               <table className="w-full text-sm text-left whitespace-nowrap">
                 <thead className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 bg-transparent">
                   <tr>
-                    <th className="px-8 py-5">Farmer Identity</th>
-                    <th className="px-6 py-5">Contact</th>
-                    <th className="px-6 py-5">Commodity & Area</th>
-                    <th className="px-6 py-5">Assigned Group / Cluster</th>
-                    <th className="px-8 py-5 text-right">Status</th>
+                    <th className="px-5 py-4">Farmer Identity</th>
+                    <th className="px-5 py-4">Contact</th>
+                    <th className="px-5 py-4">Commodity &amp; Area</th>
+                    <th className="px-5 py-4">Assigned Group / Cluster</th>
+                    <th className="px-5 py-4 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                   {filteredData.length === 0 ? (
                     <tr>
-                      <td colSpan="5" className="px-8 py-16 text-center">
+                      <td colSpan="5" className="px-5 py-16 text-center">
                         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-900 mb-4">
                           <Search className="w-8 h-8 text-gray-400" />
                         </div>
@@ -1056,7 +1054,7 @@ export default function FarmersRegistryPage() {
                         key={idx}
                         className="group hover:bg-gray-50 dark:hover:bg-white/[0.02] transition-all duration-300"
                       >
-                        <td className="px-8 py-4">
+                        <td className="px-5 py-4">
                           <div className="flex items-center gap-4">
                             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900/50 dark:to-indigo-900/50 flex items-center justify-center ring-2 ring-white dark:ring-gray-950">
                               <span className="font-bold text-blue-700 dark:text-blue-300 text-xs">
@@ -1073,13 +1071,13 @@ export default function FarmersRegistryPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-5 py-4">
                           <div className="flex items-center gap-2 text-gray-600 dark:text-gray-300 font-medium text-xs">
                             <Phone className="w-3.5 h-3.5 text-gray-400" />
                             {farmer.phone || "N/A"}
                           </div>
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-5 py-4">
                           <div className="text-xs font-bold text-(--foreground) capitalize">
                             <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 mr-1.5 text-[10px] font-black uppercase">
                               {farmer.role || "farmer"}
@@ -1090,7 +1088,7 @@ export default function FarmersRegistryPage() {
                             <p className="text-[10px] font-mono text-gray-500 mt-1">Acct: {farmer.account_number}</p>
                           )}
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-5 py-4">
                           <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                             {farmer.cluster_name || "Unassigned"}
                           </span>
@@ -1098,7 +1096,7 @@ export default function FarmersRegistryPage() {
                             <span className="block text-[10px] font-mono text-gray-400">Cluster Acct: {farmer.cluster_account_number}</span>
                           )}
                         </td>
-                        <td className="px-8 py-4 text-right">
+                        <td className="px-5 py-4 text-right">
                           <div className="flex flex-col items-end gap-1">
                             {farmer.approval_status === "approved" || farmer.is_verified ? (
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
