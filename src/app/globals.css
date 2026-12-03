@@ -260,7 +260,7 @@ body {
    color: var(--foreground);
 }
 
-header:not(.ecosystem-header), header.landing-sticky-legacy {
+header.landing-sticky-legacy {
    position: fixed;
    top: 0;
    left: 0;
