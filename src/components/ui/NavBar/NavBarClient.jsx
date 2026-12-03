@@ -22,7 +22,7 @@ export default function NavBarClient({ user, initialCartCount }) {
          if (!header) return;
 
          const isSticky = window.scrollY > 10;
-         header.classList.toggle("sticky", isSticky);
+         header.classList.toggle("landing-sticky-legacy", isSticky);
       };
 
       window.addEventListener("scroll", handleScroll);
