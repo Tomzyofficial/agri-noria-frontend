@@ -18,16 +18,23 @@ import {
   Truck,
   Banknote,
   Users,
-  FileText
+  FileText,
+  Lock,
+  AlertTriangle,
+  ArrowRight
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { signoutBridge } from "@/actions/authActions";
+import { verifyVendorSession } from "@/actions/session";
 import { NotificationProvider } from "@/hooks/useNotificationContext";
 import NotificationDrawer from "@/components/notifications/NotificationDrawer";
 import EcosystemHeader from "@/components/dashboard/EcosystemHeader";
 
 function InstitutionLayoutInner({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sessionData, setSessionData] = useState(null);
+  const [isApproved, setIsApproved] = useState(false);
+  const [isLoadingSession, setIsLoadingSession] = useState(true);
   const [accountType, setAccountType] = useState(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("institution_account_type") || "";
@@ -60,23 +67,63 @@ function InstitutionLayoutInner({ children }) {
     }
   };
 
-  // Auto-verify session and fetch notifications
+  // Auto-verify session, enforce onboarding/approval locks, and fetch notifications
   useEffect(() => {
     const checkExistingUser = async () => {
-      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setIsLoadingSession(false);
+        return;
+      }
       try {
-        const [response, notifRes] = await Promise.all([
-          fetch("/api/proxy/auth/verify-vendor").catch(() => null),
-          fetch("/api/proxy/programs/notifications").catch(() => null)
-        ]);
-        if (response && response.ok) {
-          const data = await response.json().catch(() => null);
-          if (data?.authenticated) {
-            const role = data.role?.toLowerCase() || "";
-            setAccountType(role);
-            if (typeof window !== "undefined" && role) {
-              localStorage.setItem("institution_account_type", role);
-            }
+        let session = null;
+        try {
+          const sessRes = await fetch("/api/auth/session");
+          if (sessRes.ok) {
+            session = await sessRes.json().catch(() => null);
+          } else {
+            session = await verifyVendorSession();
+          }
+        } catch {
+          session = await verifyVendorSession();
+        }
+
+        const notifRes = await fetch("/api/proxy/programs/notifications").catch(() => null);
+
+        if (session && !session?.networkError && session?.authenticated !== false) {
+          setSessionData(session);
+          const role = session.role?.toLowerCase()?.trim() || "";
+          setAccountType(role);
+          if (typeof window !== "undefined" && role) {
+            localStorage.setItem("institution_account_type", role);
+          }
+
+          const isInternalGovernance = ["finance", "super admin", "admin"].includes(role);
+          const approved = isInternalGovernance || session?.approval_status === "approved";
+          setIsApproved(approved);
+
+          const pendingKyc =
+            !approved &&
+            (!session?.onboarding_status ||
+              ["pending", "incomplete"].includes(String(session.onboarding_status).toLowerCase()));
+
+          const allowedUnapprovedRoutes = [
+            "/ecosystem/institution",
+            "/ecosystem/institution/",
+            "/ecosystem/institution/settings",
+            "/ecosystem/institution/onboarding",
+          ];
+          const isAllowedRoute =
+            pathname?.includes("/onboarding") || allowedUnapprovedRoutes.includes(pathname);
+
+          if (!approved && !isAllowedRoute) {
+            toast.warning(
+              pendingKyc
+                ? "🔒 Institutional KYC Required: Complete onboarding to unlock operations."
+                : "🔒 Institutional Operations Locked: Your account is pending SuperAdmin approval.",
+              { toastId: "institution-locked" }
+            );
+            router.replace("/ecosystem/institution");
+            return;
           }
         }
 
@@ -92,12 +139,14 @@ function InstitutionLayoutInner({ children }) {
         }
       } catch {
         return;
+      } finally {
+        setIsLoadingSession(false);
       }
     };
     checkExistingUser();
     const interval = setInterval(checkExistingUser, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [pathname, router]);
 
   const navMenu = useMemo(() => {
     let items = [];
@@ -105,89 +154,89 @@ function InstitutionLayoutInner({ children }) {
     switch (accountType) {
       case "government":
         items = [
-          { label: "National Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Farmer Registry", href: "/ecosystem/institution/farmers", icon: <Globe className="w-4 h-4" /> },
-          { label: "Programme Management", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" /> },
-          { label: "Monitoring", href: "/ecosystem/institution/monitoring", icon: <Activity className="w-4 h-4" /> },
+          { label: "National Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Farmer Registry", href: "/ecosystem/institution/farmers", icon: <Globe className="w-4 h-4" />, restricted: true },
+          { label: "Programme Management", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" />, restricted: true },
+          { label: "Monitoring", href: "/ecosystem/institution/monitoring", icon: <Activity className="w-4 h-4" />, restricted: true },
         ];
         break;
       case "finance":
         items = [
-          { label: "Financial Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Active Programmes", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" /> },
-          { label: "Approvals Center", href: "/ecosystem/institution/approvals", icon: <Coins className="w-4 h-4" /> },
-          { label: "Treasury Ledger", href: "/ecosystem/institution/treasury", icon: <Banknote className="w-4 h-4" /> },
+          { label: "Financial Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Active Programmes", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" />, restricted: false },
+          { label: "Approvals Center", href: "/ecosystem/institution/approvals", icon: <Coins className="w-4 h-4" />, restricted: false },
+          { label: "Treasury Ledger", href: "/ecosystem/institution/treasury", icon: <Banknote className="w-4 h-4" />, restricted: false },
         ];
         break;
       case "bank":
         items = [
-          { label: "Portfolio", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Farmer Profiles", href: "/ecosystem/institution/farmers", icon: <Globe className="w-4 h-4" /> },
-          { label: "Lending", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" /> },
-          { label: "Escrow", href: "/ecosystem/institution/escrow", icon: <Wallet className="w-4 h-4" /> },
+          { label: "Portfolio", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Farmer Profiles", href: "/ecosystem/institution/farmers", icon: <Globe className="w-4 h-4" />, restricted: true },
+          { label: "Lending", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" />, restricted: true },
+          { label: "Escrow", href: "/ecosystem/institution/escrow", icon: <Wallet className="w-4 h-4" />, restricted: true },
         ];
         break;
       case "commodity board":
         items = [
-          { label: "Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Farmer View", href: "/ecosystem/institution/farmers", icon: <Globe className="w-4 h-4" /> },
-          { label: "Procurement", href: "/ecosystem/institution/procurement", icon: <Landmark className="w-4 h-4" /> },
-          { label: "Traceability", href: "/ecosystem/institution/traceability", icon: <Activity className="w-4 h-4" /> },
+          { label: "Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Farmer View", href: "/ecosystem/institution/farmers", icon: <Globe className="w-4 h-4" />, restricted: true },
+          { label: "Procurement", href: "/ecosystem/institution/procurement", icon: <Landmark className="w-4 h-4" />, restricted: true },
+          { label: "Traceability", href: "/ecosystem/institution/traceability", icon: <Activity className="w-4 h-4" />, restricted: true },
         ];
         break;
       case "dfi":
         items = [
-          { label: "Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Projects", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" /> },
-          { label: "Monitoring", href: "/ecosystem/institution/monitoring", icon: <Activity className="w-4 h-4" /> },
-          { label: "Reports", href: "/ecosystem/institution/reports", icon: <Globe className="w-4 h-4" /> },
+          { label: "Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Projects", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" />, restricted: true },
+          { label: "Monitoring", href: "/ecosystem/institution/monitoring", icon: <Activity className="w-4 h-4" />, restricted: true },
+          { label: "Reports", href: "/ecosystem/institution/reports", icon: <Globe className="w-4 h-4" />, restricted: true },
         ];
         break;
       case "ngo":
         items = [
-          { label: "Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Beneficiaries", href: "/ecosystem/institution/farmers", icon: <Globe className="w-4 h-4" /> },
-          { label: "Projects", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" /> },
-          { label: "Extension Services", href: "/ecosystem/institution/extension", icon: <Activity className="w-4 h-4" /> },
-          { label: "Distribution", href: "/ecosystem/institution/ngo-distribution", icon: <Truck className="w-4 h-4" /> },
+          { label: "Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Beneficiaries", href: "/ecosystem/institution/farmers", icon: <Globe className="w-4 h-4" />, restricted: true },
+          { label: "Projects", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" />, restricted: true },
+          { label: "Extension Services", href: "/ecosystem/institution/extension", icon: <Activity className="w-4 h-4" />, restricted: true },
+          { label: "Distribution", href: "/ecosystem/institution/ngo-distribution", icon: <Truck className="w-4 h-4" />, restricted: true },
         ];
         break;
       case "producer association":
         items = [
-          { label: "Overview", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Producers", href: "/ecosystem/institution/farmers", icon: <Users className="w-4 h-4" /> },
-          { label: "Member Cooperatives", href: "/ecosystem/institution/cooperatives", icon: <Globe className="w-4 h-4" /> },
-          { label: "Producer Groups", href: "/ecosystem/institution/producer-groups", icon: <Activity className="w-4 h-4" /> },
-          { label: "Programmes", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" /> },
-          { label: "Commodity Intelligence", href: "/ecosystem/institution/traceability", icon: <Activity className="w-4 h-4" /> },
-          { label: "Reports", href: "/ecosystem/institution/reports", icon: <FileText className="w-4 h-4" /> },
+          { label: "Overview", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Producers", href: "/ecosystem/institution/farmers", icon: <Users className="w-4 h-4" />, restricted: true },
+          { label: "Member Cooperatives", href: "/ecosystem/institution/cooperatives", icon: <Globe className="w-4 h-4" />, restricted: true },
+          { label: "Producer Groups", href: "/ecosystem/institution/producer-groups", icon: <Activity className="w-4 h-4" />, restricted: true },
+          { label: "Programmes", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" />, restricted: true },
+          { label: "Commodity Intelligence", href: "/ecosystem/institution/traceability", icon: <Activity className="w-4 h-4" />, restricted: true },
+          { label: "Reports", href: "/ecosystem/institution/reports", icon: <FileText className="w-4 h-4" />, restricted: true },
         ];
         break;
       case "cooperative":
         items = [
-          { label: "Overview", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Members", href: "/ecosystem/institution/farmers", icon: <Users className="w-4 h-4" /> },
-          { label: "Member Clusters", href: "/ecosystem/institution/member-clusters", icon: <Activity className="w-4 h-4" /> },
-          { label: "Farms", href: "/ecosystem/institution/farms", icon: <Globe className="w-4 h-4" /> },
-          { label: "Programmes", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" /> },
-          { label: "Financing & Inputs", href: "/ecosystem/institution/approvals", icon: <Coins className="w-4 h-4" /> },
-          { label: "Reports", href: "/ecosystem/institution/reports", icon: <FileText className="w-4 h-4" /> },
+          { label: "Overview", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Members", href: "/ecosystem/institution/farmers", icon: <Users className="w-4 h-4" />, restricted: true },
+          { label: "Member Clusters", href: "/ecosystem/institution/member-clusters", icon: <Activity className="w-4 h-4" />, restricted: true },
+          { label: "Farms", href: "/ecosystem/institution/farms", icon: <Globe className="w-4 h-4" />, restricted: true },
+          { label: "Programmes", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" />, restricted: true },
+          { label: "Financing & Inputs", href: "/ecosystem/institution/approvals", icon: <Coins className="w-4 h-4" />, restricted: true },
+          { label: "Reports", href: "/ecosystem/institution/reports", icon: <FileText className="w-4 h-4" />, restricted: true },
         ];
         break;
       case "research institution":
         items = [
-          { label: "Research Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Research Projects", href: "/ecosystem/institution/research-projects", icon: <FileText className="w-4 h-4" /> },
-          { label: "Participating Farmers", href: "/ecosystem/institution/farmers", icon: <Users className="w-4 h-4" /> },
-          { label: "Trial Plots", href: "/ecosystem/institution/trial-plots", icon: <Activity className="w-4 h-4" /> },
-          { label: "Publications", href: "/ecosystem/institution/publications", icon: <Globe className="w-4 h-4" /> },
-          { label: "Alerts & Advisories", href: "/ecosystem/institution/advisories", icon: <ShieldAlert className="w-4 h-4" /> },
+          { label: "Research Dashboard", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Research Projects", href: "/ecosystem/institution/research-projects", icon: <FileText className="w-4 h-4" />, restricted: true },
+          { label: "Participating Farmers", href: "/ecosystem/institution/farmers", icon: <Users className="w-4 h-4" />, restricted: true },
+          { label: "Trial Plots", href: "/ecosystem/institution/trial-plots", icon: <Activity className="w-4 h-4" />, restricted: true },
+          { label: "Publications", href: "/ecosystem/institution/publications", icon: <Globe className="w-4 h-4" />, restricted: true },
+          { label: "Alerts & Advisories", href: "/ecosystem/institution/advisories", icon: <ShieldAlert className="w-4 h-4" />, restricted: true },
         ];
         break;
       default:
         items = [
-          { label: "Overview", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" /> },
-          { label: "Programs", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" /> },
+          { label: "Overview", href: "/ecosystem/institution", icon: <LayoutDashboard className="w-4 h-4" />, restricted: false },
+          { label: "Programs", href: "/ecosystem/institution/programs", icon: <Landmark className="w-4 h-4" />, restricted: true },
         ];
     }
 
@@ -195,12 +244,14 @@ function InstitutionLayoutInner({ children }) {
       label: "Wallet",
       href: "/ecosystem/institution/wallet",
       icon: <Wallet className="w-4 h-4" />,
+      restricted: !["finance", "super admin", "admin"].includes(accountType),
     });
 
     items.push({
       label: "Settings",
       href: "/ecosystem/institution/settings",
       icon: <Settings className="w-4 h-4" />,
+      restricted: false,
     });
 
     return items;
@@ -251,6 +302,12 @@ function InstitutionLayoutInner({ children }) {
     }
   };
 
+  const isPendingKyc =
+    (!sessionData ||
+      !sessionData.onboarding_status ||
+      ["pending", "incomplete"].includes(String(sessionData.onboarding_status).toLowerCase())) &&
+    !isApproved;
+
   return (
     <div className="flex min-h-screen bg-(--background)">
       <aside>
@@ -274,34 +331,77 @@ function InstitutionLayoutInner({ children }) {
           </div>
 
           <nav className="flex flex-col space-y-1 flex-grow overflow-y-auto pr-2 custom-scrollbar">
-            {navMenu.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                prefetch={true}
-                onClick={() => {
-                  setMenuOpen(false);
-                }}
-                onMouseEnter={() => {
-                  if (item.href) try { router.prefetch(item.href); } catch {}
-                }}
-                onFocus={() => {
-                  if (item.href) try { router.prefetch(item.href); } catch {}
-                }}
-                className={`flex items-center gap-3 font-semibold text-sm cursor-pointer ${navLinksStyle(item.href)}`}
-              >
-                {item.icon} {item.label}
-              </Link>
-            ))}
+            {navMenu.map((item) => {
+              const isLocked = !isApproved && item.restricted;
+              if (isLocked) {
+                return (
+                  <div
+                    key={item.label}
+                    onClick={() => {
+                      toast.warning(
+                        isPendingKyc
+                          ? "⚠️ KYC Required: Complete your institutional onboarding to unlock operations."
+                          : "⏳ Pending Approval: Operational features are locked until SuperAdmin verifies your institution."
+                      );
+                    }}
+                    title="Locked pending SuperAdmin approval"
+                    className="flex items-center justify-between gap-2 p-2 rounded font-semibold text-sm text-gray-400 dark:text-gray-600 opacity-60 cursor-not-allowed select-none hover:bg-gray-50 dark:hover:bg-gray-900/40 ml-1"
+                  >
+                    <span className="flex items-center gap-3 min-w-0 truncate">
+                      {item.icon} <span className="truncate">{item.label}</span>
+                    </span>
+                    <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  </div>
+                );
+              }
 
-            <Button
-              onClick={handleSignout}
-              className="mt-auto cursor-pointer flex items-center text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 p-2 rounded-xl transition-all font-bold"
-              variant="ghost"
-            >
-              <LogOut className="w-4 mr-2" />
-              Sign out
-            </Button>
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  prefetch={true}
+                  onClick={() => {
+                    setMenuOpen(false);
+                  }}
+                  onMouseEnter={() => {
+                    if (item.href) try { router.prefetch(item.href); } catch {}
+                  }}
+                  onFocus={() => {
+                    if (item.href) try { router.prefetch(item.href); } catch {}
+                  }}
+                  className={`flex items-center gap-3 font-semibold text-sm cursor-pointer ${navLinksStyle(item.href)}`}
+                >
+                  {item.icon} {item.label}
+                </Link>
+              );
+            })}
+
+            <div className="mt-auto pt-4 space-y-2 border-t border-gray-100 dark:border-gray-800">
+              <div className="px-2.5 py-2 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-800 flex items-center gap-2 text-[11px] font-bold text-gray-600 dark:text-gray-300">
+                {isLoadingSession ? (
+                  <span className="w-20 h-2 rounded bg-gray-200 dark:bg-gray-800 animate-pulse inline-block" />
+                ) : isApproved ? (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
+                    <span className="truncate">Verified Institution</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0 animate-pulse" />
+                    <span className="truncate">{isPendingKyc ? "KYC Required" : "Pending Approval"}</span>
+                  </>
+                )}
+              </div>
+
+              <Button
+                onClick={handleSignout}
+                className="w-full cursor-pointer flex items-center text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 p-2 rounded-xl transition-all font-bold"
+                variant="ghost"
+              >
+                <LogOut className="w-4 mr-2" />
+                Sign out
+              </Button>
+            </div>
           </nav>
         </div>
       </aside>
@@ -312,6 +412,42 @@ function InstitutionLayoutInner({ children }) {
           portalName="Institution"
           role={accountType || "institution"}
         />
+
+        {/* SuperAdmin KYC / Approval Status Banner */}
+        {!isLoadingSession && sessionData && !isApproved && (pathname === "/ecosystem/institution" || pathname === "/ecosystem/institution/") && (
+          <div className="px-4 lg:px-8 pt-6 bg-gray-50 dark:bg-(--background)">
+            {isPendingKyc ? (
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-amber-900 dark:text-amber-200 shadow-xs">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 mt-0.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <div className="space-y-1">
+                    <h4 className="font-bold text-sm">Institutional KYC Verification Required</h4>
+                    <p className="text-xs text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                      Please submit your institutional registration certificate, charter details, and live biometric selfie to unlock member registries, programme management, and operational wallets.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/ecosystem/institution/onboarding"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black bg-amber-600 hover:bg-amber-700 text-white shadow transition-all shrink-0 cursor-pointer"
+                >
+                  <span>Complete KYC</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-start gap-3 text-blue-900 dark:text-blue-200 shadow-xs">
+                <Lock className="w-5 h-5 mt-0.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <div className="space-y-1">
+                  <h4 className="font-bold text-sm">Account Pending SuperAdmin Approval</h4>
+                  <p className="text-xs text-blue-800/90 dark:text-blue-300/90 leading-relaxed">
+                    Your institutional KYC documents and credentials have been submitted and are awaiting verification by the SuperAdmin. Operational menus and programme actions will unlock automatically once approved.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <main className="w-full flex-1 lg:p-8 p-4 bg-gray-50 dark:bg-(--background) transition-all duration-200">
           {notifications.length > 0 && (
             <div className="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-800/50 shadow-sm flex items-center justify-between gap-4 animate-in fade-in duration-300">

@@ -368,7 +368,18 @@ export function RegisterForm() {
                   } else if (["insurance", "insurance firm"].includes(normRole)) {
                      router.push("/ecosystem/insurance/onboarding");
                      redirected = true;
-                  } else if (["producer association", "cooperative", "research institution", "ngo"].includes(normRole)) {
+                  } else if ([
+                     "government",
+                     "bank",
+                     "dfi",
+                     "commodity board",
+                     "commodity_board",
+                     "institution",
+                     "producer association",
+                     "cooperative",
+                     "research institution",
+                     "ngo",
+                  ].includes(normRole)) {
                      router.push("/ecosystem/institution/onboarding");
                      redirected = true;
                   } else {
@@ -386,9 +397,26 @@ export function RegisterForm() {
 
          if (!redirected) {
             const role = normalizedData.role;
+            const normFallbackRole = (role || "").toLowerCase().trim();
             const workspace = normalizedData.workspace;
-            if (workspace?.toLowerCase() === "ecosystem" && role === "distributor") {
+            if (workspace?.toLowerCase() === "ecosystem" && normFallbackRole === "distributor") {
                router.push("/ecosystem/distributor/onboarding");
+            } else if (
+               workspace?.toLowerCase() === "ecosystem" &&
+               [
+                  "government",
+                  "bank",
+                  "dfi",
+                  "commodity board",
+                  "commodity_board",
+                  "institution",
+                  "producer association",
+                  "cooperative",
+                  "research institution",
+                  "ngo",
+               ].includes(normFallbackRole)
+            ) {
+               router.push("/ecosystem/institution/onboarding");
             } else {
                router.push(resolveRedirectPath(role, workspace));
             }

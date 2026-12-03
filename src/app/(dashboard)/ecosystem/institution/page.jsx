@@ -4,10 +4,11 @@ import { useState, useEffect } from "react";
 import {
   Landmark, Users, Activity, CheckCircle2, TrendingUp, Calendar,
   ArrowUpRight, ShieldAlert, ShieldCheck, Loader2, FileText, Plus, Globe, BarChart3, Droplets, Leaf,
-  Package, Truck, Percent, Wheat, Warehouse, Handshake, MapPin
+  Package, Truck, Percent, Wheat, Warehouse, Handshake, MapPin, Lock
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import Link from "next/link";
+import { toast } from "react-toastify";
 
 const GovernmentDashboard = ({ stats }) => (
   <div className="space-y-6">
@@ -266,7 +267,13 @@ const NGODashboard = ({ stats }) => (
   </div>
 );
 
-const ProducerAssociationDashboard = ({ stats }) => (
+const notifyInstitutionLocked = () => {
+  toast.warning("🔒 Operations Locked: Your institution must complete KYC and be approved by SuperAdmin first.", {
+    toastId: "institution-home-locked",
+  });
+};
+
+const ProducerAssociationDashboard = ({ stats, isApproved }) => (
   <div className="space-y-6">
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
       <Card className="border-none shadow-sm bg-white dark:bg-gray-950">
@@ -323,9 +330,19 @@ const ProducerAssociationDashboard = ({ stats }) => (
             <h4 className="text-lg font-black text-(--foreground)">Producer Group Management</h4>
             <p className="text-xs text-gray-400 font-semibold mt-1">Coordinate regional commodity cohorts and assign programmes</p>
           </div>
-          <Link href="/ecosystem/institution/producer-groups" className="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center justify-center transition-colors">
-            Manage Groups
-          </Link>
+          {isApproved ? (
+            <Link href="/ecosystem/institution/producer-groups" className="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center justify-center transition-colors">
+              Manage Groups
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={notifyInstitutionLocked}
+              className="bg-blue-600/60 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center gap-1.5 opacity-70 cursor-not-allowed"
+            >
+              <Lock size={13} /> Manage Groups
+            </button>
+          )}
         </div>
       </Card>
 
@@ -335,16 +352,26 @@ const ProducerAssociationDashboard = ({ stats }) => (
             <h4 className="text-lg font-black text-(--foreground)">Member Cooperatives Network</h4>
             <p className="text-xs text-gray-400 font-semibold mt-1">Affiliate independent cooperatives to your association</p>
           </div>
-          <Link href="/ecosystem/institution/cooperatives" className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center justify-center transition-colors">
-            View Network
-          </Link>
+          {isApproved ? (
+            <Link href="/ecosystem/institution/cooperatives" className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center justify-center transition-colors">
+              View Network
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={notifyInstitutionLocked}
+              className="bg-indigo-600/60 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center gap-1.5 opacity-70 cursor-not-allowed"
+            >
+              <Lock size={13} /> View Network
+            </button>
+          )}
         </div>
       </Card>
     </div>
   </div>
 );
 
-const CooperativeDashboard = ({ stats }) => (
+const CooperativeDashboard = ({ stats, isApproved }) => (
   <div className="space-y-6">
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
       <Card className="border-none shadow-sm bg-white dark:bg-gray-950">
@@ -401,9 +428,19 @@ const CooperativeDashboard = ({ stats }) => (
             <h4 className="text-lg font-black text-(--foreground)">Member Clusters</h4>
             <p className="text-xs text-gray-400 font-semibold mt-1">Organize cooperative members and request programme inputs</p>
           </div>
-          <Link href="/ecosystem/institution/member-clusters" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center justify-center transition-colors">
-            Manage Clusters
-          </Link>
+          {isApproved ? (
+            <Link href="/ecosystem/institution/member-clusters" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center justify-center transition-colors">
+              Manage Clusters
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={notifyInstitutionLocked}
+              className="bg-emerald-600/60 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center gap-1.5 opacity-70 cursor-not-allowed"
+            >
+              <Lock size={13} /> Manage Clusters
+            </button>
+          )}
         </div>
       </Card>
 
@@ -413,9 +450,19 @@ const CooperativeDashboard = ({ stats }) => (
             <h4 className="text-lg font-black text-(--foreground)">Farmer Members Directory</h4>
             <p className="text-xs text-gray-400 font-semibold mt-1">Add or link verified farmers with single digital identity</p>
           </div>
-          <Link href="/ecosystem/institution/farmers" className="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center justify-center transition-colors">
-            View Members
-          </Link>
+          {isApproved ? (
+            <Link href="/ecosystem/institution/farmers" className="bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center justify-center transition-colors">
+              View Members
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={notifyInstitutionLocked}
+              className="bg-blue-600/60 text-white font-bold rounded-xl text-xs px-4 py-2.5 inline-flex items-center gap-1.5 opacity-70 cursor-not-allowed"
+            >
+              <Lock size={13} /> View Members
+            </button>
+          )}
         </div>
       </Card>
     </div>
@@ -772,6 +819,7 @@ const InstitutionProfitAnalyticsPanel = ({ profitAnalytics, userRole }) => {
 
 export default function InstitutionDashboard() {
   const [userRole, setUserRole] = useState("");
+  const [isApproved, setIsApproved] = useState(false);
   const [stats, setStats] = useState({
     overview: { activePrograms: 0, totalFarmers: 0, totalHectares: 0, totalDeployed: 0 },
   });
@@ -782,14 +830,17 @@ export default function InstitutionDashboard() {
       try {
         const [analyticsRes, authRes] = await Promise.all([
           fetch("/api/proxy/admin/institution/analytics"),
-          fetch("/api/proxy/auth/verify-vendor"),
+          fetch("/api/auth/session"),
         ]);
 
         const analyticsJson = await analyticsRes.json();
         const authJson = await authRes.json();
 
         if (authJson?.authenticated) {
-          setUserRole(authJson.role?.toLowerCase() || "");
+          const role = authJson.role?.toLowerCase()?.trim() || "";
+          setUserRole(role);
+          const isInternalGovernance = ["finance", "super admin", "admin"].includes(role);
+          setIsApproved(isInternalGovernance || authJson?.approval_status === "approved");
         }
         if (analyticsJson.success) {
           setStats(analyticsJson.data);
@@ -816,8 +867,9 @@ export default function InstitutionDashboard() {
             Program-Centric Command Center
           </p>
         </div>
+        {isApproved ? (
           <Link href="/ecosystem/institution/programs">
-            <Button className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg shadow-emerald-500/30 hover:shadow-emerald-600/40 font-black rounded-full px-6 py-5 flex items-center gap-2 transition-all duration-300 hover:scale-105">
+            <Button className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg shadow-emerald-500/30 hover:shadow-emerald-600/40 font-black rounded-full px-6 py-5 flex items-center gap-2 transition-all duration-300 hover:scale-105 cursor-pointer">
               {userRole === "bank" ? (
                 <>Fund Programme</>
               ) : (
@@ -827,6 +879,16 @@ export default function InstitutionDashboard() {
               )}
             </Button>
           </Link>
+        ) : (
+          <Button
+            type="button"
+            onClick={notifyInstitutionLocked}
+            className="bg-gray-200 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-black rounded-full px-6 py-4 flex items-center gap-2 cursor-not-allowed opacity-75 border border-gray-300 dark:border-gray-700"
+          >
+            <Lock size={16} className="text-amber-500" />
+            <span>{userRole === "bank" ? "Fund Programme" : "New Programme"}</span>
+          </Button>
+        )}
       </div>
 
       {userRole === "government" && <GovernmentDashboard stats={stats} />}
@@ -835,8 +897,8 @@ export default function InstitutionDashboard() {
       {userRole === "dfi" && <DFIDashboard stats={stats} />}
       {userRole === "ngo" && <NGODashboard stats={stats} />}
       
-      {userRole === "producer association" && <ProducerAssociationDashboard stats={stats} />}
-      {userRole === "cooperative" && <CooperativeDashboard stats={stats} />}
+      {userRole === "producer association" && <ProducerAssociationDashboard stats={stats} isApproved={isApproved} />}
+      {userRole === "cooperative" && <CooperativeDashboard stats={stats} isApproved={isApproved} />}
       {userRole === "research institution" && <ResearchInstitutionDashboard stats={stats} />}
       
       {/* Fallback for Generic Institution Role */}

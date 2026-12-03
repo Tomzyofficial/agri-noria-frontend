@@ -128,7 +128,7 @@ export function SigninForm() {
                   router.push("/ecosystem/intelligence-&-monitoring/onboarding");
                } else if (["insurance", "insurance firm"].includes(normRole)) {
                   router.push("/ecosystem/insurance/onboarding");
-               } else if (["producer association", "cooperative", "research institution", "ngo"].includes(normRole)) {
+               } else if (["government", "bank", "dfi", "commodity board", "commodity_board", "institution", "producer association", "cooperative", "research institution", "ngo"].includes(normRole)) {
                   router.push("/ecosystem/institution/onboarding");
                } else {
                   router.push(resolveRedirectPath(role, workspace));

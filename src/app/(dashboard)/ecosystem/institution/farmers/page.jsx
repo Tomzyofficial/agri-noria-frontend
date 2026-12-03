@@ -166,6 +166,8 @@ export default function FarmersRegistryPage() {
   const [rollingBackJobId, setRollingBackJobId] = useState(null);
 
   // Multi-role Onboarding & Directory Filter
+  const [directoryTab, setDirectoryTab] = useState("independent"); // "independent" | "onboarded"
+  const [independentFarmers, setIndependentFarmers] = useState([]);
   const [roleFilter, setRoleFilter] = useState("all"); // "all" | "farmer" | "field officer" | "agronomist" | "cluster"
   const [form, setForm] = useState({
     entity_role: "farmer",
@@ -195,14 +197,17 @@ export default function FarmersRegistryPage() {
         .then(d => { if (d?.authenticated) setAccountType(d.role?.toLowerCase() || ""); })
         .catch(() => { });
 
-      let res = await fetch("/api/proxy/admin/institution/members");
-      let json = await res.json();
-      if (json.success && json.data?.length > 0) {
-        setData(json.data);
-      } else {
-        res = await fetch("/api/proxy/pipeline/farmers");
-        json = await res.json();
-        if (json.success) setData(json.data || []);
+      const res = await fetch("/api/proxy/admin/institution/members");
+      const json = await res.json();
+      if (json.success) {
+        const myList = Array.isArray(json.myMembers)
+          ? json.myMembers
+          : (Array.isArray(json.data) ? json.data : []);
+        const independentList = Array.isArray(json.independentFarmers)
+          ? json.independentFarmers
+          : [];
+        setData(myList);
+        setIndependentFarmers(independentList);
       }
     } catch (error) {
       console.error("Failed to load farmers:", error);
@@ -404,6 +409,7 @@ export default function FarmersRegistryPage() {
           });
         }
         setShowAddModal(false);
+        setDirectoryTab("onboarded");
         setForm({
           entity_role: "farmer",
           fname: "",
@@ -433,7 +439,11 @@ export default function FarmersRegistryPage() {
     if (!file) return;
     setCsvFileName(file.name);
 
-    const isExcel = file.name.endsWith(".xlsx") || file.name.endsWith(".xls") || file.type.includes("sheet") || file.type.includes("excel");
+    // Decide by extension first: on Windows, .csv files are reported as "application/vnd.ms-excel",
+    // and parsing them as Excel would strip leading zeros from phone numbers (08012... -> 8012...).
+    const lowerName = file.name.toLowerCase();
+    const isCsv = lowerName.endsWith(".csv");
+    const isExcel = !isCsv && (lowerName.endsWith(".xlsx") || lowerName.endsWith(".xls") || file.type.includes("sheet") || file.type.includes("excel"));
 
     if (isExcel) {
       const reader = new FileReader();
@@ -736,6 +746,7 @@ export default function FarmersRegistryPage() {
       const json = await res.json();
       if (res.ok && json.success) {
         setShowAddModal(false);
+        setDirectoryTab("onboarded");
         setCsvPreview([]);
         setCsvFileName("");
 
@@ -772,7 +783,17 @@ export default function FarmersRegistryPage() {
     }
   };
 
-  const filteredData = data.filter((item) => {
+  const activeList = directoryTab === "independent" ? independentFarmers : data;
+
+  const onboardedCounts = {
+    all: data.length,
+    farmer: data.filter((item) => String(item.role || "farmer").toLowerCase() === "farmer").length,
+    "field officer": data.filter((item) => String(item.role || "").toLowerCase() === "field officer").length,
+    agronomist: data.filter((item) => String(item.role || "").toLowerCase() === "agronomist").length,
+    cluster: data.filter((item) => String(item.role || "").toLowerCase().includes("cluster")).length,
+  };
+
+  const filteredData = activeList.filter((item) => {
     const q = search.toLowerCase();
     const matchesSearch =
       !q ||
@@ -781,9 +802,10 @@ export default function FarmersRegistryPage() {
       item.email?.toLowerCase().includes(q) ||
       item.commodity?.toLowerCase().includes(q) ||
       item.role?.toLowerCase().includes(q) ||
+      item.cluster_name?.toLowerCase().includes(q) ||
       item.account_number?.includes(search);
     if (!matchesSearch) return false;
-    if (roleFilter === "all") return true;
+    if (directoryTab !== "onboarded" || roleFilter === "all") return true;
     const itemRole = String(item.role || "farmer").toLowerCase();
     if (roleFilter === "cluster") return itemRole.includes("cluster");
     return itemRole === roleFilter;
@@ -844,40 +866,88 @@ export default function FarmersRegistryPage() {
         </div>
       </div>
 
-      {/* Tier 2: Role Filter Pills + Search Toolbar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-3 rounded-2xl bg-white/80 dark:bg-gray-950/60 border border-gray-200/70 dark:border-white/10 shadow-xs">
-        <div className="flex items-center gap-2 flex-wrap">
-          {[
-            { id: "all", label: `All Identities (${data.length})` },
-            { id: "farmer", label: "Farmers" },
-            { id: "field officer", label: "Field Officers" },
-            { id: "agronomist", label: "Agronomists" },
-            { id: "cluster", label: "Clusters & Supervisors" },
-          ].map((tab) => (
+      {/* Tier 2: Directory Source Tabs + Search Toolbar */}
+      <div className="space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-3 rounded-2xl bg-white/80 dark:bg-gray-950/60 border border-gray-200/70 dark:border-white/10 shadow-xs">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
-              key={tab.id}
               type="button"
-              onClick={() => setRoleFilter(tab.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                roleFilter === tab.id
+              onClick={() => setDirectoryTab("independent")}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-2 ${
+                directoryTab === "independent"
                   ? "bg-blue-600 text-white shadow-sm"
                   : "bg-gray-100/80 dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200/80 dark:border-gray-800 hover:bg-gray-200/70 dark:hover:bg-gray-800"
               }`}
             >
-              {tab.label}
+              <span>Independent Farmers (No Institution)</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                directoryTab === "independent"
+                  ? "bg-white/20 text-white"
+                  : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200"
+              }`}>
+                {independentFarmers.length}
+              </span>
             </button>
-          ))}
+
+            <button
+              type="button"
+              onClick={() => setDirectoryTab("onboarded")}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-2 ${
+                directoryTab === "onboarded"
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "bg-gray-100/80 dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200/80 dark:border-gray-800 hover:bg-gray-200/70 dark:hover:bg-gray-800"
+              }`}
+            >
+              <span>My Onboarded Members</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                directoryTab === "onboarded"
+                  ? "bg-white/20 text-white"
+                  : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200"
+              }`}>
+                {data.length}
+              </span>
+            </button>
+          </div>
+
+          <div className="relative w-full md:w-72 lg:w-80 shrink-0">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+            <Input
+              placeholder="Search name, phone, crop..."
+              className="w-full pl-10 pr-4 h-10 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-white/10 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
 
-        <div className="relative w-full md:w-72 lg:w-80 shrink-0">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-          <Input
-            placeholder="Search name, phone, crop..."
-            className="w-full pl-10 pr-4 h-10 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-white/10 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+        {/* Role Sub-Filter inside My Onboarded Members Tab */}
+        {directoryTab === "onboarded" && (
+          <div className="flex items-center gap-2 flex-wrap px-1">
+            <span className="text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mr-1">
+              Filter by Role:
+            </span>
+            {[
+              { id: "all", label: `All Roles (${onboardedCounts.all})` },
+              { id: "farmer", label: `Farmers (${onboardedCounts.farmer})` },
+              { id: "field officer", label: `Field Officers (${onboardedCounts["field officer"]})` },
+              { id: "agronomist", label: `Agronomists (${onboardedCounts.agronomist})` },
+              { id: "cluster", label: `Clusters & Supervisors (${onboardedCounts.cluster})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRoleFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  roleFilter === tab.id
+                    ? "bg-emerald-600 text-white shadow-sm"
+                    : "bg-white/90 dark:bg-gray-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Active Background Queue Tracking Banner (Live Progress, No Freeze) */}
@@ -1012,10 +1082,13 @@ export default function FarmersRegistryPage() {
         <CardHeader className="border-b border-gray-100 dark:border-white/5 bg-gray-50/50 dark:bg-white/[0.02] flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-lg font-bold flex items-center gap-2">
             <UserCircle2 className="w-5 h-5 text-blue-500" />
-            Registered Members <span className="ml-2 px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 text-xs">{filteredData.length}</span>
+            {directoryTab === "independent" ? "Independent Farmers (No Institution)" : "My Onboarded Members"}
+            <span className="ml-2 px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 text-xs">{filteredData.length}</span>
           </CardTitle>
           <span className="text-xs font-semibold text-gray-400">
-            Auto-deduplicated across organizations & programmes
+            {directoryTab === "independent"
+              ? "Standalone ecosystem farmers not currently affiliated with any institution"
+              : "Members & roles directly onboarded by your institution"}
           </span>
         </CardHeader>
 
@@ -1044,8 +1117,14 @@ export default function FarmersRegistryPage() {
                         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-900 mb-4">
                           <Search className="w-8 h-8 text-gray-400" />
                         </div>
-                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">No identities found</h3>
-                        <p className="text-gray-500 mt-1">Add or import your first farmer using the button above.</p>
+                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                          {directoryTab === "independent" ? "No independent farmers found" : "No onboarded members found"}
+                        </h3>
+                        <p className="text-gray-500 mt-1">
+                          {directoryTab === "independent"
+                            ? "All registered ecosystem farmers are currently affiliated with an institution."
+                            : "Use the Onboard Member / Role button above to add farmers, field officers, agronomists, or clusters."}
+                        </p>
                       </td>
                     </tr>
                   ) : (

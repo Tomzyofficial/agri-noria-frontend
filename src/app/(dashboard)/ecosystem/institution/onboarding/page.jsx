@@ -60,6 +60,10 @@ export default function InstitutionOnboardingPage() {
                      >
                         <option value="Agricultural Cooperative Society">Agricultural Cooperative Society</option>
                         <option value="Producer Association">Producer Association (e.g. AFAN, RIFAN)</option>
+                        <option value="Government Ministry / Agency">Government Ministry / Agency</option>
+                        <option value="Commercial / Agricultural Bank">Commercial / Agricultural Bank</option>
+                        <option value="Development Finance Institution (DFI)">Development Finance Institution (DFI)</option>
+                        <option value="Commodity Board">Commodity Board</option>
                         <option value="Research Institution">Agricultural Research Institution / University</option>
                         <option value="Non-Governmental Organization (NGO)">Agricultural Development NGO</option>
                      </select>

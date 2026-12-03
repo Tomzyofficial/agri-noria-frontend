@@ -244,7 +244,16 @@ export default function EcosystemEnforcementLayout({ children }) {
         .map((ext) => ext.trim().toLowerCase().replace(/^\./, ""))
         .filter(Boolean);
 
-      const acceptsVideo = String(target.accept || "").toLowerCase().includes("video");
+      const acceptAttr = String(target.accept || "").toLowerCase();
+      const acceptsVideo = acceptAttr.includes("video");
+      // Extensions the input itself explicitly declares (e.g. ".csv, .xlsx" on the bulk member import).
+      // Those inputs parse files client-side for a specific purpose, so the document-type allowlist
+      // (meant for uploaded documents) must not block them. Size limits still apply.
+      const declaredExtensions = acceptAttr
+        .split(",")
+        .map((a) => a.trim())
+        .filter((a) => a.startsWith("."))
+        .map((a) => a.slice(1));
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -265,7 +274,9 @@ export default function EcosystemEnforcementLayout({ children }) {
         const ext = parts.length > 1 ? parts.pop().toLowerCase() : "";
         const isVideoExt = ["mp4", "mov", "webm", "avi", "mkv"].includes(ext);
 
-        if (allowedExtensions.length > 0 && !(acceptsVideo && isVideoExt)) {
+        const isDeclaredByInput = ext && declaredExtensions.includes(ext);
+
+        if (allowedExtensions.length > 0 && !(acceptsVideo && isVideoExt) && !isDeclaredByInput) {
           if (!ext || !allowedExtensions.includes(ext)) {
             target.value = "";
             e.stopPropagation();
