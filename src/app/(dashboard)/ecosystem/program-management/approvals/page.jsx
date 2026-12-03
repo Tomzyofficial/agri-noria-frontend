@@ -106,10 +106,13 @@ export default function PendingApprovalsPage() {
          });
          const json = await res.json();
          if (json.success) {
+            const base = json.endorsedOnly
+               ? "Request endorsed — the cluster will select inputs once Finance authorizes funds."
+               : "Agronomic suitability & input package approved!";
             toast.success(
                approvedAmount !== null
-                  ? `Approved with adjusted amount ₦${approvedAmount.toLocaleString()}`
-                  : "Agronomic suitability & input package approved!"
+                  ? `${base} Amount set to ₦${approvedAmount.toLocaleString()}.`
+                  : base
             );
             setEditedAmounts((prev) => {
                const next = { ...prev };
@@ -537,7 +540,17 @@ export default function PendingApprovalsPage() {
                   </div>
                ) : (
                   <div className="divide-y divide-gray-100 dark:divide-gray-800">
-                     {displayedInputs.map((input, i) => (
+                     {displayedInputs.map((input, i) => {
+                        const hasSelection = Boolean(input.package_id) || (() => {
+                           let items = input.input_items;
+                           if (typeof items === "string") {
+                              try { items = JSON.parse(items); } catch { return items.trim().length > 0; }
+                           }
+                           return Array.isArray(items) ? items.length > 0 : Boolean(items && Object.keys(items).length);
+                        })();
+                        // Endorsed by the programme before the cluster picked inputs: wait for selection
+                        const endorsedAwaitingSelection = input.cluster_approved && !hasSelection && input.items_status !== "approved";
+                        return (
                         <div key={i} className="p-6 hover:bg-gray-50/50 dark:hover:bg-gray-900/50 transition-colors flex items-center justify-between group">
                            <div className="flex items-center gap-4">
                               <div className="w-12 h-12 bg-amber-50 dark:bg-amber-900/20 rounded-2xl flex items-center justify-center text-amber-600 group-hover:scale-110 transition-transform">
@@ -564,6 +577,10 @@ export default function PendingApprovalsPage() {
                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-bold rounded-full border border-emerald-200">
                                           <CheckCircle2 className="w-3 h-3" /> Agronomic Approved
                                        </span>
+                                    ) : endorsedAwaitingSelection ? (
+                                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 text-[10px] font-bold rounded-full border border-purple-200">
+                                          <CheckCircle2 className="w-3 h-3" /> Endorsed · Awaiting Input Selection
+                                       </span>
                                     ) : (
                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-[10px] font-bold rounded-full border border-amber-200">
                                           <Clock className="w-3 h-3" /> Awaiting Agronomic Review
@@ -583,7 +600,7 @@ export default function PendingApprovalsPage() {
                            </div>
                            <div className="flex flex-col sm:items-end gap-2">
                               <p className="font-black text-lg text-emerald-600 tracking-tighter">₦{parseFloat(input.total_value).toLocaleString()}</p>
-                              {input.items_status !== "approved" && (
+                              {input.items_status !== "approved" && !endorsedAwaitingSelection && (
                                  <div className="flex flex-wrap items-center justify-end gap-2">
                                     {input.funds_status !== "approved" && (
                                        <label className="flex items-center gap-1 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-2.5 py-1 font-bold focus-within:border-emerald-500">
@@ -618,13 +635,14 @@ export default function PendingApprovalsPage() {
                                        disabled={processingId === input.id}
                                        className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 disabled:opacity-50"
                                     >
-                                       <CheckCircle2 size={14} /> Approve
+                                       <CheckCircle2 size={14} /> {hasSelection ? "Approve Inputs" : "Approve"}
                                     </button>
                                  </div>
                               )}
                            </div>
                         </div>
-                     ))}
+                        );
+                     })}
                   </div>
                )}
             </CardContent>
