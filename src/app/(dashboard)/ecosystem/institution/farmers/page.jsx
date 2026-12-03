@@ -8,11 +8,143 @@ import {
   Loader2, Search, MapPin, Phone, UserCircle2, ArrowRight,
   UserPlus, X, CheckCircle2, ShieldCheck, FileSpreadsheet, Download, UploadCloud, Users,
   KeyRound, Copy, History, RotateCcw, RefreshCw, AlertTriangle, AlertCircle,
-  ChevronDown, ChevronUp, Clock
+  ChevronDown, ChevronUp, Clock, Printer
 } from "lucide-react";
 import { toast } from "react-toastify";
 import * as XLSX from "xlsx";
 import { FaSeedling } from "react-icons/fa";
+
+const SAMPLE_CSV_COLUMNS = [
+  { key: "entity_role", label: "entity_role", required: true, note: "farmer | field officer | agronomist | cluster" },
+  { key: "fname", label: "fname", required: true, note: "First name" },
+  { key: "lname", label: "lname", required: true, note: "Last name" },
+  { key: "phone", label: "phone", required: true, note: "Phone number (e.g. 08012345678)" },
+  { key: "email", label: "email", required: false, note: "Email for login credentials" },
+  { key: "nin", label: "nin", required: false, note: "11-digit National ID (optional)" },
+  { key: "commodity", label: "commodity", required: false, note: "Crop for farmers/clusters (e.g. Cassava, Maize)" },
+  { key: "farm_size_hectares", label: "farm_size_hectares", required: false, note: "Farm/cluster area in hectares (numeric)" },
+  { key: "membership_number", label: "membership_number", required: false, note: "Institution/Coop ID (e.g. COOP-001)" },
+  { key: "cluster_name", label: "cluster_name", required: false, note: "Required when entity_role is cluster" },
+  { key: "region", label: "region", required: false, note: "State or region (e.g. Kaduna, Ogun)" },
+];
+
+const SAMPLE_CSV_ROWS = [
+  {
+    entity_role: "farmer",
+    fname: "Chukwuemeka",
+    lname: "Okafor",
+    phone: "08012345678",
+    email: "c.okafor@example.com",
+    nin: "12345678901",
+    commodity: "Cassava",
+    farm_size_hectares: "3.5",
+    membership_number: "COOP-001",
+    cluster_name: "",
+    region: "Ogun",
+  },
+  {
+    entity_role: "farmer",
+    fname: "Amina",
+    lname: "Bello",
+    phone: "08023456789",
+    email: "amina.bello@example.com",
+    nin: "23456789012",
+    commodity: "Maize",
+    farm_size_hectares: "2.0",
+    membership_number: "COOP-002",
+    cluster_name: "",
+    region: "Kaduna",
+  },
+  {
+    entity_role: "field officer",
+    fname: "Ibrahim",
+    lname: "Musa",
+    phone: "08034567890",
+    email: "ibrahim.musa@example.com",
+    nin: "34567890123",
+    commodity: "",
+    farm_size_hectares: "",
+    membership_number: "FO-001",
+    cluster_name: "",
+    region: "Kano",
+  },
+  {
+    entity_role: "agronomist",
+    fname: "Grace",
+    lname: "Adeyemi",
+    phone: "08045678901",
+    email: "grace.adeyemi@example.com",
+    nin: "45678901234",
+    commodity: "",
+    farm_size_hectares: "",
+    membership_number: "AGRO-001",
+    cluster_name: "",
+    region: "Oyo",
+  },
+  {
+    entity_role: "cluster",
+    fname: "Sadiq",
+    lname: "Yusuf",
+    phone: "08056789012",
+    email: "sadiq.yusuf@example.com",
+    nin: "56789012345",
+    commodity: "Maize",
+    farm_size_hectares: "25.0",
+    membership_number: "CL-001",
+    cluster_name: "Kaduna Maize Cluster",
+    region: "Kaduna",
+  },
+];
+
+function parseCsvLine(line) {
+  const result = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (char === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === "," && !inQuotes) {
+      result.push(current.trim());
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+function escapeCsvCell(val) {
+  const str = val === null || val === undefined ? "" : String(val);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function escapeHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function normalizeCsvMemberRole(rawRole) {
+  const r = String(rawRole || "farmer").toLowerCase().trim();
+  if (r === "cluster" || r === "cluster supervisor" || r === "cluster_supervisor") return "cluster";
+  if (r === "field officer" || r === "field_officer" || r === "extension officer") return "field officer";
+  if (r === "agronomist") return "agronomist";
+  return "farmer";
+}
 
 export default function FarmersRegistryPage() {
   const [data, setData] = useState([]);
@@ -321,7 +453,10 @@ export default function FarmersRegistryPage() {
           const parsedRows = jsonData.map((row) => {
             const getVal = (...keys) => {
               for (const k of keys) {
-                const foundKey = Object.keys(row).find(rk => rk.trim().toLowerCase() === k.toLowerCase());
+                const foundKey = Object.keys(row).find((rk) => {
+                  const normKey = rk.replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+                  return rk.trim().toLowerCase() === k.toLowerCase() || normKey === k.toLowerCase().replace(/[\s-]+/g, "_");
+                });
                 if (foundKey && row[foundKey] !== undefined && row[foundKey] !== null) {
                   return String(row[foundKey]).trim();
                 }
@@ -329,25 +464,34 @@ export default function FarmersRegistryPage() {
               return "";
             };
 
+            const entityRole = normalizeCsvMemberRole(
+              getVal("entity_role", "role", "member_role", "entity role", "member role") || "farmer"
+            );
+            const rawCommodity = getVal("commodity", "crop", "produce");
+            const rawHectares = getVal("farm_size_hectares", "farm_size", "hectares", "farm size", "total_hectares");
+
             return {
-              fname: getVal("fname", "first_name", "firstname", "first name") || "Farmer",
+              entity_role: entityRole,
+              fname: getVal("fname", "first_name", "firstname", "first name") || "Member",
               lname: getVal("lname", "last_name", "lastname", "last name", "surname") || "",
               phone: getVal("phone", "phone_number", "phonenumber", "telephone", "mobile") || "",
               email: getVal("email", "email_address", "emailaddress") || "",
-              commodity: getVal("commodity", "crop", "produce") || "Cassava",
-              farm_size_hectares: getVal("farm_size_hectares", "farm_size", "hectares", "farm size") || "2.0",
-              membership_number: getVal("membership_number", "member_id", "member number", "id") || "",
               nin: getVal("nin", "national_id") || "",
+              commodity: rawCommodity || (entityRole === "farmer" ? "Cassava" : ""),
+              farm_size_hectares: rawHectares || (entityRole === "farmer" ? "2.0" : ""),
+              membership_number: getVal("membership_number", "member_id", "member number", "id") || "",
+              cluster_name: getVal("cluster_name", "cluster", "cluster name") || "",
+              region: getVal("region", "state", "location") || "",
             };
-          }).filter(r => r.phone || r.email || (r.fname && r.fname !== "Farmer"));
+          }).filter(r => r.phone || r.email || (r.fname && r.fname !== "Member"));
 
           if (parsedRows.length === 0) {
-            toast.error("No valid farmer records found in Excel sheet");
+            toast.error("No valid member records found in Excel sheet");
             return;
           }
 
           setCsvPreview(parsedRows);
-          toast.success(`Parsed ${parsedRows.length} farmers from Excel sheet!`);
+          toast.success(`Parsed ${parsedRows.length} member(s) from Excel sheet!`);
         } catch (err) {
           console.error("Error parsing Excel file:", err);
           toast.error("Failed to parse Excel file. Please ensure it is a valid .xlsx or .xls file.");
@@ -367,36 +511,91 @@ export default function FarmersRegistryPage() {
             return;
           }
 
-          const headers = lines[0].split(",").map(h => h.trim().toLowerCase().replace(/^["']|["']$/g, ""));
+          const rawHeaders = parseCsvLine(lines[0]).map((h) =>
+            h.replace(/^\uFEFF/, "").trim().toLowerCase()
+          );
+          const normHeaders = rawHeaders.map((h) => h.replace(/[\s-]+/g, "_"));
+          const recognizedHeaderSet = new Set([
+            "entity_role", "role", "member_role",
+            "fname", "first_name", "firstname",
+            "lname", "last_name", "lastname", "surname",
+            "phone", "phone_number", "phonenumber", "telephone", "mobile",
+            "email", "email_address", "emailaddress",
+            "nin", "national_id",
+            "commodity", "crop", "produce",
+            "farm_size_hectares", "farm_size", "hectares", "total_hectares",
+            "membership_number", "member_id",
+            "cluster_name", "cluster",
+            "region", "state", "location",
+          ]);
+          const hasRecognizedHeaders = normHeaders.some((h) => recognizedHeaderSet.has(h));
           const parsedRows = [];
 
           for (let i = 1; i < lines.length; i++) {
-            const values = lines[i].split(",").map(v => v.trim().replace(/^["']|["']$/g, ""));
-            if (values.length >= 2) {
+            const values = parseCsvLine(lines[i]);
+            if (values.some((v) => v.length > 0)) {
               const rowObj = {};
-              headers.forEach((header, index) => {
-                rowObj[header] = values[index] || "";
+              rawHeaders.forEach((header, index) => {
+                const val = values[index] ?? "";
+                rowObj[header] = val;
+                rowObj[normHeaders[index]] = val;
               });
-              parsedRows.push({
-                fname: rowObj.fname || rowObj.first_name || values[0] || "Farmer",
-                lname: rowObj.lname || rowObj.last_name || values[1] || "",
-                phone: rowObj.phone || rowObj.phone_number || values[2] || "",
-                email: rowObj.email || values[3] || "",
-                commodity: rowObj.commodity || rowObj.crop || "Cassava",
-                farm_size_hectares: rowObj.farm_size_hectares || rowObj.hectares || "2.0",
-                membership_number: rowObj.membership_number || rowObj.member_id || "",
-                nin: rowObj.nin || "",
-              });
+
+              const pickField = (...keys) => {
+                for (const key of keys) {
+                  const val = rowObj[key];
+                  if (val !== undefined && val !== "") return val;
+                }
+                return "";
+              };
+
+              const entityRole = normalizeCsvMemberRole(
+                pickField("entity_role", "role", "member_role") || "farmer"
+              );
+              const rawCommodity = pickField("commodity", "crop", "produce");
+              const rawHectares = pickField("farm_size_hectares", "farm_size", "hectares", "total_hectares");
+
+              const parsedRow = hasRecognizedHeaders
+                ? {
+                    entity_role: entityRole,
+                    fname: pickField("fname", "first_name", "firstname") || "Member",
+                    lname: pickField("lname", "last_name", "lastname", "surname") || "",
+                    phone: pickField("phone", "phone_number", "phonenumber", "telephone", "mobile") || "",
+                    email: pickField("email", "email_address", "emailaddress") || "",
+                    nin: pickField("nin", "national_id") || "",
+                    commodity: rawCommodity || (entityRole === "farmer" ? "Cassava" : ""),
+                    farm_size_hectares: rawHectares || (entityRole === "farmer" ? "2.0" : ""),
+                    membership_number: pickField("membership_number", "member_id") || "",
+                    cluster_name: pickField("cluster_name", "cluster") || "",
+                    region: pickField("region", "state", "location") || "",
+                  }
+                : {
+                    entity_role: "farmer",
+                    fname: values[0] || "Member",
+                    lname: values[1] || "",
+                    phone: values[2] || "",
+                    email: values[3] || "",
+                    nin: values[4] || "",
+                    commodity: values[5] || "Cassava",
+                    farm_size_hectares: values[6] || "2.0",
+                    membership_number: values[7] || "",
+                    cluster_name: values[8] || "",
+                    region: values[9] || "",
+                  };
+
+              if (parsedRow.phone || parsedRow.email || (parsedRow.fname && parsedRow.fname !== "Member")) {
+                parsedRows.push(parsedRow);
+              }
             }
           }
 
           if (parsedRows.length === 0) {
-            toast.error("No valid farmer records found in CSV");
+            toast.error("No valid member records found in CSV");
             return;
           }
 
           setCsvPreview(parsedRows);
-          toast.success(`Parsed ${parsedRows.length} farmers from CSV.`);
+          toast.success(`Parsed ${parsedRows.length} member(s) from CSV.`);
         } catch (err) {
           console.error("Error parsing CSV:", err);
           toast.error("Failed to parse CSV file");
@@ -406,55 +605,114 @@ export default function FarmersRegistryPage() {
     }
   };
 
+  const buildSampleCsvString = () => {
+    const headerLine = SAMPLE_CSV_COLUMNS.map((col) => escapeCsvCell(col.label)).join(",");
+    const rowLines = SAMPLE_CSV_ROWS.map((row) =>
+      SAMPLE_CSV_COLUMNS.map((col) => escapeCsvCell(row[col.key] ?? "")).join(",")
+    );
+    return [headerLine, ...rowLines].join("\n");
+  };
+
   const handleDownloadSampleExcel = () => {
-    const sampleData = [
-      {
-        fname: "Chukwuemeka",
-        lname: "Okafor",
-        phone: "08012345678",
-        email: "c.okafor@example.com",
-        commodity: "Cassava",
-        farm_size_hectares: 3.5,
-        membership_number: "COOP-001",
-        nin: "12345678901"
-      },
-      {
-        fname: "Amina",
-        lname: "Bello",
-        phone: "08023456789",
-        email: "amina.bello@example.com",
-        commodity: "Maize",
-        farm_size_hectares: 2.0,
-        membership_number: "COOP-002",
-        nin: "23456789012"
-      },
-      {
-        fname: "Emeka",
-        lname: "Eze",
-        phone: "08034567890",
-        email: "emeka.eze@example.com",
-        commodity: "Cassava",
-        farm_size_hectares: 4.0,
-        membership_number: "COOP-003",
-        nin: "34567890123"
-      }
-    ];
-    const ws = XLSX.utils.json_to_sheet(sampleData);
+    const ws = XLSX.utils.json_to_sheet(SAMPLE_CSV_ROWS);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Farmers");
-    XLSX.writeFile(wb, "agri_noria_farmers_sample.xlsx");
+    XLSX.utils.book_append_sheet(wb, ws, "Onboarding_Template");
+    XLSX.writeFile(wb, "agri_noria_member_onboarding_sample.xlsx");
+    toast.success("Sample Excel template downloaded!");
   };
 
   const handleDownloadSampleCsv = () => {
-    const sample = "fname,lname,phone,email,commodity,farm_size_hectares,membership_number,nin\nChukwuemeka,Okafor,08012345678,c.okafor@example.com,Cassava,3.5,COOP-001,12345678901\nAmina,Bello,08023456789,amina.bello@example.com,Maize,2.0,COOP-002,23456789012\nEmeka,Eze,08034567890,,Cassava,4.0,COOP-003,34567890123";
+    const sample = buildSampleCsvString();
     const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", "agri_noria_farmers_sample.csv");
+    link.setAttribute("download", "agri_noria_member_onboarding_sample.csv");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success("Sample CSV template downloaded!");
+  };
+
+  const handlePrintSampleCsv = () => {
+    const printWindow = window.open("", "_blank", "width=1024,height=768");
+    if (!printWindow) {
+      toast.error("Please allow pop-ups to print the sample CSV guide, or click Sample CSV to download.");
+      return;
+    }
+
+    const csvText = buildSampleCsvString();
+    const columnRowsHtml = SAMPLE_CSV_COLUMNS.map(
+      (col) => `
+        <tr>
+          <td><code>${escapeHtml(col.label)}</code></td>
+          <td>${col.required ? '<span class="badge req">Required</span>' : '<span class="badge opt">Optional</span>'}</td>
+          <td>${escapeHtml(col.note)}</td>
+        </tr>`
+    ).join("");
+
+    const sampleHeaderHtml = SAMPLE_CSV_COLUMNS.map((col) => `<th>${escapeHtml(col.label)}</th>`).join("");
+    const sampleBodyHtml = SAMPLE_CSV_ROWS.map(
+      (row) => `
+        <tr>
+          ${SAMPLE_CSV_COLUMNS.map((col) => `<td>${escapeHtml(row[col.key] || "—")}</td>`).join("")}
+        </tr>`
+    ).join("");
+
+    printWindow.document.open();
+    printWindow.document.write(`<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Agri-Noria Institutional Member &amp; Role Onboarding — Sample CSV Template</title>
+    <style>
+      body { font-family: Arial, Helvetica, sans-serif; color: #111827; padding: 28px; line-height: 1.45; }
+      h1 { font-size: 20px; margin: 0 0 6px; }
+      p.sub { color: #4b5563; font-size: 13px; margin: 0 0 20px; }
+      h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: #1d4ed8; margin: 22px 0 8px; }
+      table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 12px; }
+      th, td { border: 1px solid #d1d5db; padding: 7px 9px; text-align: left; vertical-align: top; }
+      th { background: #f3f4f6; font-weight: 700; }
+      code { background: #eef2ff; color: #1e40af; padding: 2px 5px; border-radius: 4px; font-family: Consolas, monospace; font-size: 11px; }
+      .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+      .req { background: #dbeafe; color: #1d4ed8; }
+      .opt { background: #f3f4f6; color: #4b5563; }
+      pre { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+      @media print { body { padding: 12px; } }
+    </style>
+  </head>
+  <body>
+    <h1>Agri-Noria Institutional Member &amp; Role Onboarding — Sample CSV Template</h1>
+    <p class="sub">Use these exact column headers when preparing your CSV or Excel file for bulk onboarding of Farmers, Field Officers, Agronomists, and Clusters.</p>
+
+    <h2>1. CSV Column Structure</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Column Header</th>
+          <th>Requirement</th>
+          <th>Accepted Values / Notes</th>
+        </tr>
+      </thead>
+      <tbody>${columnRowsHtml}</tbody>
+    </table>
+
+    <h2>2. Sample Member &amp; Role Rows</h2>
+    <table>
+      <thead>
+        <tr>${sampleHeaderHtml}</tr>
+      </thead>
+      <tbody>${sampleBodyHtml}</tbody>
+    </table>
+
+    <h2>3. Raw CSV Format Preview</h2>
+    <pre>${escapeHtml(csvText)}</pre>
+  </body>
+</html>`);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
   };
 
   const handleBulkSubmit = async () => {
@@ -554,8 +812,8 @@ export default function FarmersRegistryPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="relative group max-w-xs w-full">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="relative group max-w-xs w-full sm:w-auto">
               <Search className="absolute left-4 top-3.5 w-4 h-4 text-gray-500 dark:text-gray-400" />
               <Input
                 placeholder="Search name, phone, crop..."
@@ -564,6 +822,17 @@ export default function FarmersRegistryPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+
+            <Button
+              type="button"
+              onClick={handleDownloadSampleCsv}
+              variant="outline"
+              title="Download sample CSV onboarding template"
+              className="h-12 border-gray-200/80 dark:border-white/10 rounded-xl px-4 flex items-center gap-2 hover:bg-gray-100 dark:hover:bg-white/5 whitespace-nowrap font-bold text-gray-700 dark:text-gray-200"
+            >
+              <Download size={18} className="text-emerald-500" />
+              <span>Sample CSV</span>
+            </Button>
 
             <Button
               onClick={() => { setShowQueueModal(true); fetchImportJobs(); }}
@@ -885,7 +1154,7 @@ export default function FarmersRegistryPage() {
                   }`}
               >
                 <FaSeedling className="w-3.5 h-3.5" />
-                Individual Farmer
+                Individual Member / Role
               </button>
               <button
                 onClick={() => setActiveTab("bulk")}
@@ -1091,11 +1360,11 @@ export default function FarmersRegistryPage() {
                           </span> */}
                         </div>
                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium leading-relaxed">
-                          Includes headers for fname, lname, phone, commodity, hectares, etc.
+                          Supports multi-role onboarding with columns: entity_role, fname, lname, phone, email, nin, commodity, farm_size_hectares, membership_number, cluster_name, region.
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex items-center gap-2.5 flex-wrap shrink-0">
                       <button
                         type="button"
                         onClick={handleDownloadSampleExcel}
@@ -1132,6 +1401,52 @@ export default function FarmersRegistryPage() {
                           </span>
                         </div>
                       </button>
+                      <button
+                        type="button"
+                        onClick={handlePrintSampleCsv}
+                        className="group flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-indigo-950/60 hover:bg-indigo-50 dark:hover:bg-indigo-900/60 border border-indigo-300 dark:border-indigo-700/80 text-indigo-800 dark:text-indigo-200 transition-all duration-150 shadow-xs hover:shadow-md cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+                        title="Print or save PDF guide of the sample CSV structure"
+                      >
+                        <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform shadow-xs">
+                          <Printer size={14} strokeWidth={2.5} />
+                        </div>
+                        <div className="text-left">
+                          <span className="block text-xs font-black leading-tight tracking-wide">
+                            Print Guide
+                          </span>
+                          <span className="block text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                            Columns &amp; Sample
+                          </span>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Compact CSV Column Structure Guide */}
+                  <div className="mt-4 pt-3.5 border-t border-emerald-500/20 dark:border-emerald-500/25 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="font-black uppercase tracking-wider text-gray-700 dark:text-gray-200">
+                        CSV Column Structure (* required)
+                      </span>
+                      <span className="text-gray-500 dark:text-gray-400 font-medium">
+                        Valid <code className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-gray-900 font-mono text-[10px]">entity_role</code>: farmer, field officer, agronomist, cluster
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SAMPLE_CSV_COLUMNS.map((col) => (
+                        <span
+                          key={col.key}
+                          title={col.note}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono font-bold border ${
+                            col.required
+                              ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                              : "bg-white/80 dark:bg-gray-900/70 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-800"
+                          }`}
+                        >
+                          {col.label}
+                          {col.required && <span className="text-rose-500">*</span>}
+                        </span>
+                      ))}
                     </div>
                   </div>
                 </div>
@@ -1161,22 +1476,38 @@ export default function FarmersRegistryPage() {
                 {csvPreview.length > 0 && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-(--foreground)">Parsed {csvPreview.length} Farmers</span>
+                      <span className="font-bold text-(--foreground)">Parsed {csvPreview.length} Members</span>
                       <span className="text-emerald-500 font-bold flex items-center gap-1">
                         <CheckCircle2 size={12} /> Ready to import
                       </span>
                     </div>
 
                     <div className="max-h-40 overflow-y-auto rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800 text-xs">
-                      {csvPreview.slice(0, 5).map((row, idx) => (
-                        <div key={idx} className="p-2.5 flex items-center justify-between bg-gray-50/50 dark:bg-gray-900/30">
-                          <span className="font-bold text-(--foreground)">{row.fname} {row.lname}</span>
-                          <span className="text-gray-400">{row.phone} • {row.commodity} ({row.farm_size_hectares} ha)</span>
-                        </div>
-                      ))}
+                      {csvPreview.slice(0, 5).map((row, idx) => {
+                        const roleLabel = row.entity_role || "farmer";
+                        const roleDetail =
+                          roleLabel === "cluster"
+                            ? `${row.cluster_name || "Cluster"}${row.region ? ` • ${row.region}` : ""}`
+                            : roleLabel === "farmer"
+                              ? `${row.commodity || "Cassava"} (${row.farm_size_hectares || "2.0"} ha)`
+                              : [row.region, row.membership_number].filter(Boolean).join(" • ") || "Staff Role";
+                        return (
+                          <div key={idx} className="p-2.5 flex items-center justify-between gap-2 bg-gray-50/50 dark:bg-gray-900/30">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 shrink-0">
+                                {roleLabel}
+                              </span>
+                              <span className="font-bold text-(--foreground) truncate">{row.fname} {row.lname}</span>
+                            </div>
+                            <span className="text-gray-400 truncate text-right">
+                              {row.phone || row.email} • {roleDetail}
+                            </span>
+                          </div>
+                        );
+                      })}
                       {csvPreview.length > 5 && (
                         <div className="p-2 text-center text-gray-400 text-[11px] italic">
-                          + {csvPreview.length - 5} more farmers
+                          + {csvPreview.length - 5} more members
                         </div>
                       )}
                     </div>
@@ -1202,12 +1533,12 @@ export default function FarmersRegistryPage() {
                     {submitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin text-white" />
-                        <span>Importing {csvPreview.length} Farmers...</span>
+                        <span>Importing {csvPreview.length} Members...</span>
                       </>
                     ) : (
                       <>
                         <FaSeedling className="w-3.5 h-3.5" />
-                        <span>Import {csvPreview.length} Farmers</span>
+                        <span>Import {csvPreview.length} Members</span>
                       </>
                     )}
                   </button>
