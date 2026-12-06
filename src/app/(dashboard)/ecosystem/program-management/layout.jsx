@@ -141,7 +141,6 @@ function ProgramManagementLayoutInner({ children }) {
       "/ecosystem/program-management/monitoring",
       "/ecosystem/program-management/approvals",
       "/ecosystem/program-management/loop",
-      "/ecosystem/program-management/harvest",
     ];
     if (isSuperv && directorOnlyRoutes.some((r) => pathname === r || pathname.startsWith(r + "/"))) {
       toast.error("Access restricted: Programme Monitoring and Directorate governance are reserved for Program Directors.");
@@ -162,6 +161,7 @@ function ProgramManagementLayoutInner({ children }) {
         const supervisorOperationalRoutes = [
           "/ecosystem/program-management/clusters",
           "/ecosystem/program-management/programs",
+          "/ecosystem/program-management/harvest",
           "/ecosystem/program-management/wallet",
         ];
         if (supervisorOperationalRoutes.some((r) => pathname === r || pathname.startsWith(r + "/"))) {
@@ -258,6 +258,12 @@ function ProgramManagementLayoutInner({ children }) {
       restricted: true,
     },
     {
+      label: "Declare Harvest",
+      href: "/ecosystem/program-management/harvest",
+      icon: <Package className="w-4 h-4" />,
+      restricted: true,
+    },
+    {
       label: "Ecosystem Programs",
       href: "/ecosystem/program-management/programs",
       icon: <Briefcase className="w-4 h-4" />,
@@ -288,6 +294,12 @@ function ProgramManagementLayoutInner({ children }) {
       label: "Cluster Operations",
       href: "/ecosystem/program-management/clusters",
       icon: <Users className="w-4 h-4" />,
+      restricted: true,
+    },
+    {
+      label: "Declare Harvest",
+      href: "/ecosystem/program-management/harvest",
+      icon: <Package className="w-4 h-4" />,
       restricted: true,
     },
     {

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Box, Boxes, Package, FileText, CheckCircle, MapPin, Camera, Navigation, AlertCircle, Eye, X, UploadCloud, Lock, Warehouse, RefreshCw, Search, ArrowUpRight, ShieldCheck, Calendar, Layers, SlidersHorizontal, Sparkles, TrendingUp, Settings } from "lucide-react";
+import { Box, Boxes, Package, FileText, CheckCircle, MapPin, Camera, Navigation, AlertCircle, Eye, X, UploadCloud, Lock, Warehouse, RefreshCw, Search, ArrowUpRight, ShieldCheck, Calendar, Layers, SlidersHorizontal, Sparkles, TrendingUp, Settings, Truck, Phone } from "lucide-react";
 import { FaSpinner } from "react-icons/fa";
 import { toast } from "react-toastify";
 import { verifyVendorSession } from "@/actions/session";
@@ -37,6 +37,11 @@ export default function StorageDashboard() {
 
   // Lightbox State
   const [viewingMedia, setViewingMedia] = useState(null);
+
+  // Confirm Physical Receipt Modal State (Dual POD Confirmation)
+  const [confirmReceiptTicket, setConfirmReceiptTicket] = useState(null);
+  const [receiptNotes, setReceiptNotes] = useState("Cargo physically received & inspected at warehouse gate");
+  const [isConfirmingReceipt, setIsConfirmingReceipt] = useState(false);
 
   const fetchData = async (showToast = false) => {
     let fetchedSuccessfully = false;
@@ -241,6 +246,57 @@ export default function StorageDashboard() {
     }
   };
 
+  const openConfirmReceiptModal = (ticket) => {
+    if (!isApproved) {
+      toast.warning("Account Pending SuperAdmin Approval: Confirming delivery receipt is locked until approved.");
+      return;
+    }
+    setConfirmReceiptTicket(ticket);
+    setReceiptNotes("Cargo physically received at warehouse gate, bags verified intact.");
+  };
+
+  const submitConfirmReceipt = async () => {
+    if (!confirmReceiptTicket) return;
+    setIsConfirmingReceipt(true);
+    try {
+      const res = await fetch(
+        `/api/proxy/vendor/commodity-operations/storage/tickets/${confirmReceiptTicket.ticket_id}/confirm-receipt`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ notes: receiptNotes }),
+        }
+      );
+      const data = await res.json();
+      if (data.success) {
+        toast.success("Physical delivery receipt confirmed & carrier haulage payout released!");
+        setConfirmReceiptTicket(null);
+        fetchData();
+      } else {
+        toast.error(data.error || "Failed to confirm receipt.");
+      }
+    } catch (error) {
+      console.error("Error confirming storage receipt:", error);
+      toast.error("Network error while confirming receipt.");
+    } finally {
+      setIsConfirmingReceipt(false);
+    }
+  };
+
+  const isAwaitingReceiptConfirmation = (t) =>
+    Boolean(
+      t.logistics_ticket_id &&
+        (t.logistics_status === "awaiting_storage_confirmation" ||
+          (t.logistics_confirmed_delivery && !t.storage_confirmed_receipt))
+    );
+
+  const isBlockedByTransitLogistics = (t) =>
+    Boolean(
+      t.delivery_method !== "self_delivery" &&
+        t.logistics_ticket_id &&
+        (t.logistics_status === "pending" || t.logistics_status === "in_transit")
+    );
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -255,13 +311,19 @@ export default function StorageDashboard() {
     const matchesSearch = !ticketSearch || 
       ticket.ticket_number?.toLowerCase().includes(ticketSearch.toLowerCase()) ||
       ticket.crop?.toLowerCase().includes(ticketSearch.toLowerCase()) ||
-      ticket.entity_name?.toLowerCase().includes(ticketSearch.toLowerCase());
-    const matchesFilter = ticketFilter === "all" || ticket.status === ticketFilter;
+      ticket.entity_name?.toLowerCase().includes(ticketSearch.toLowerCase()) ||
+      ticket.logistics_ticket_number?.toLowerCase().includes(ticketSearch.toLowerCase());
+    const matchesFilter =
+      ticketFilter === "all" ||
+      (ticketFilter === "awaiting_receipt"
+        ? isAwaitingReceiptConfirmation(ticket)
+        : ticket.status === ticketFilter);
     return matchesSearch && matchesFilter;
   });
 
   const reservedCount = tickets.filter(t => t.status === "reserved").length;
   const activeCount = tickets.filter(t => t.status === "active").length;
+  const awaitingReceiptCount = tickets.filter(isAwaitingReceiptConfirmation).length;
 
   return (
     <div className="p-6 md:p-8 max-w-7xl mx-auto w-full space-y-8 animate-in fade-in duration-300">
@@ -453,6 +515,18 @@ export default function StorageDashboard() {
               </button>
               <button
                 type="button"
+                onClick={() => setTicketFilter("awaiting_receipt")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  ticketFilter === "awaiting_receipt"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400"
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${ticketFilter === "awaiting_receipt" ? "bg-white" : "bg-indigo-500"}`} />
+                Awaiting Receipt ({awaitingReceiptCount})
+              </button>
+              <button
+                type="button"
                 onClick={() => setTicketFilter("active")}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                   ticketFilter === "active"
@@ -519,6 +593,8 @@ export default function StorageDashboard() {
           <div className="divide-y divide-gray-100 dark:divide-gray-800">
             {filteredTickets.map((ticket) => {
               const isReserved = ticket.status === "reserved";
+              const awaitingReceipt = isAwaitingReceiptConfirmation(ticket);
+              const blockedByTransit = isBlockedByTransitLogistics(ticket);
               return (
                 <div
                   key={ticket.ticket_id}
@@ -545,6 +621,16 @@ export default function StorageDashboard() {
                           e-NWR: {ticket.nwr_number}
                         </span>
                       )}
+                      {awaitingReceipt && (
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1">
+                          <Truck size={11} /> POD Submitted • Confirm Receipt
+                        </span>
+                      )}
+                      {ticket.storage_confirmed_receipt && (
+                        <span className="text-[11px] px-2.5 py-0.5 rounded-full font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800 flex items-center gap-1">
+                          <CheckCircle size={11} /> Delivery Receipt Confirmed
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                       <span className="font-semibold text-gray-700 dark:text-gray-300">
@@ -553,6 +639,15 @@ export default function StorageDashboard() {
                       <span>•</span>
                       <span className="capitalize">{ticket.entity_role}</span>
                     </div>
+                    {ticket.logistics_ticket_number && (
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold pt-0.5">
+                        <Truck size={12} className="shrink-0" />
+                        <span>
+                          {ticket.logistics_ticket_number} ({ticket.logistics_status?.replace(/_/g, " ")})
+                          {ticket.logistics_provider_name ? ` • ${ticket.logistics_provider_name}` : ""}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Middle: Crop Specs & Parameters */}
@@ -581,24 +676,25 @@ export default function StorageDashboard() {
                     </div>
                   </div>
 
-                  {/* Geotagged Intake Evidence */}
-                  {ticket.intake_proof_url && (
+                  {/* Linked Carrier POD / Geotagged Intake Evidence */}
+                  {(ticket.intake_proof_url || ticket.logistics_delivery_proof_url) && (
                     <div className="flex items-center gap-2.5 shrink-0">
                       <button
                         type="button"
                         onClick={() =>
                           setViewingMedia({
-                            url: ticket.intake_proof_url,
-                            lat: ticket.intake_latitude,
-                            lng: ticket.intake_longitude,
-                            verified_at: ticket.intake_verified_at
+                            url: ticket.intake_proof_url || ticket.logistics_delivery_proof_url,
+                            lat: ticket.intake_proof_url ? ticket.intake_latitude : ticket.logistics_delivery_latitude,
+                            lng: ticket.intake_proof_url ? ticket.intake_longitude : ticket.logistics_delivery_longitude,
+                            verified_at: ticket.intake_proof_url ? ticket.intake_verified_at : ticket.logistics_delivered_at,
+                            notes: ticket.intake_proof_url ? ticket.notes : ticket.logistics_delivery_notes,
                           })
                         }
                         className="relative group/thumb w-12 h-12 rounded-2xl overflow-hidden border border-emerald-300 dark:border-emerald-800 shadow-xs shrink-0"
                       >
                         <img
-                          src={ticket.intake_proof_url}
-                          alt="Intake Proof"
+                          src={ticket.intake_proof_url || ticket.logistics_delivery_proof_url}
+                          alt="POD / Intake Proof"
                           className="w-full h-full object-cover group-hover/thumb:scale-110 transition duration-300"
                         />
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center transition">
@@ -606,37 +702,61 @@ export default function StorageDashboard() {
                         </div>
                       </button>
                       <div className="space-y-0.5 text-left">
-                        {ticket.intake_latitude && ticket.intake_longitude ? (
+                        {(ticket.intake_proof_url ? ticket.intake_latitude : ticket.logistics_delivery_latitude) ? (
                           <a
-                            href={`https://www.google.com/maps?q=${ticket.intake_latitude},${ticket.intake_longitude}`}
+                            href={`https://www.google.com/maps?q=${ticket.intake_proof_url ? ticket.intake_latitude : ticket.logistics_delivery_latitude},${ticket.intake_proof_url ? ticket.intake_longitude : ticket.logistics_delivery_longitude}`}
                             target="_blank"
                             rel="noreferrer"
                             className="text-xs text-emerald-600 dark:text-emerald-400 font-mono hover:underline flex items-center gap-1 font-bold"
                           >
                             <MapPin className="w-3 h-3 text-emerald-500" />
-                            {Number(ticket.intake_latitude).toFixed(3)}, {Number(ticket.intake_longitude).toFixed(3)}
+                            {Number(ticket.intake_proof_url ? ticket.intake_latitude : ticket.logistics_delivery_latitude).toFixed(3)}, {Number(ticket.intake_proof_url ? ticket.intake_longitude : ticket.logistics_delivery_longitude).toFixed(3)}
                           </a>
                         ) : (
-                          <span className="text-xs text-gray-400 font-medium">Intake Photo</span>
+                          <span className="text-xs text-gray-400 font-medium">
+                            {ticket.intake_proof_url ? "Intake Photo" : "Carrier POD Photo"}
+                          </span>
                         )}
                         <span className="text-[10px] text-gray-400 dark:text-gray-500 block font-medium">
-                          Geotagged & Audited
+                          {ticket.intake_proof_url ? "Warehouse Geotagged" : "Logistics Offload POD"}
                         </span>
                       </div>
                     </div>
                   )}
 
                   {/* Action Buttons */}
-                  <div className="flex items-center gap-2.5 shrink-0 self-end xl:self-auto">
-                    {ticket.status === "reserved" && (
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-end xl:self-auto">
+                    {awaitingReceipt && (
                       <button
                         type="button"
-                        onClick={() => openIntakeModal(ticket)}
-                        className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs shadow-md shadow-emerald-500/20 hover:from-emerald-500 hover:to-teal-500 active:scale-95 transition-all flex items-center gap-2"
+                        onClick={() => openConfirmReceiptModal(ticket)}
+                        className="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md shadow-indigo-500/20 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
                       >
-                        <Camera size={14} />
-                        Verify & Issue e-NWR
+                        <CheckCircle size={14} />
+                        Confirm Receipt
                       </button>
+                    )}
+                    {ticket.status === "reserved" && (
+                      blockedByTransit ? (
+                        <button
+                          type="button"
+                          disabled
+                          title="Carrier must complete transit and submit POD before intake verification"
+                          className="px-4 py-2.5 rounded-2xl bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 font-bold text-xs border border-gray-200 dark:border-gray-700 flex items-center gap-2 cursor-not-allowed"
+                        >
+                          <Truck size={14} />
+                          Awaiting Carrier POD
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openIntakeModal(ticket)}
+                          className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs shadow-md shadow-emerald-500/20 hover:from-emerald-500 hover:to-teal-500 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                        >
+                          <Camera size={14} />
+                          Verify & Issue e-NWR
+                        </button>
+                      )
                     )}
                     {ticket.status === "active" && !ticket.nwr_number && (
                       <button
@@ -902,6 +1022,135 @@ export default function StorageDashboard() {
                     </>
                   ) : (
                     "Verify & Issue e-NWR"
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Physical Delivery Receipt Modal (Dual POD Confirmation) */}
+      {confirmReceiptTicket && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between bg-indigo-50 dark:bg-indigo-950/30">
+              <div>
+                <h3 className="text-lg font-black text-(--foreground) flex items-center gap-2">
+                  <Truck className="w-5 h-5 text-indigo-600" />
+                  Confirm Physical Delivery Receipt
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Storage #{confirmReceiptTicket.ticket_number} • Logistics #{confirmReceiptTicket.logistics_ticket_number}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmReceiptTicket(null)}
+                className="p-1.5 text-gray-400 hover:text-gray-600 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 text-xs space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-gray-500 uppercase">Commodity & Volume</span>
+                  <span className="font-black text-gray-900 dark:text-white">
+                    {confirmReceiptTicket.crop} ({confirmReceiptTicket.reserved_volume_mt} MT)
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-gray-500 uppercase">Carrier & Vehicle</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">
+                    {confirmReceiptTicket.logistics_provider_name || "Verified Carrier"} •{" "}
+                    {confirmReceiptTicket.logistics_vehicle_title || "Truck"}
+                  </span>
+                </div>
+                {confirmReceiptTicket.logistics_provider_phone && (
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-gray-500 uppercase">Carrier Contact</span>
+                    <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                      <Phone size={11} /> {confirmReceiptTicket.logistics_provider_phone}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {confirmReceiptTicket.logistics_delivery_proof_url && (
+                <div className="space-y-2">
+                  <span className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                    Logistics Submitted POD Photo
+                  </span>
+                  <div className="rounded-xl overflow-hidden border border-emerald-300 dark:border-emerald-800 max-h-48">
+                    <img
+                      src={confirmReceiptTicket.logistics_delivery_proof_url}
+                      alt="Logistics POD"
+                      className="w-full h-48 object-cover"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-gray-500">
+                    {confirmReceiptTicket.logistics_delivery_latitude && confirmReceiptTicket.logistics_delivery_longitude ? (
+                      <a
+                        href={`https://www.google.com/maps?q=${confirmReceiptTicket.logistics_delivery_latitude},${confirmReceiptTicket.logistics_delivery_longitude}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-emerald-600 hover:underline font-mono font-bold flex items-center gap-1"
+                      >
+                        <MapPin size={12} />
+                        {Number(confirmReceiptTicket.logistics_delivery_latitude).toFixed(5)},{" "}
+                        {Number(confirmReceiptTicket.logistics_delivery_longitude).toFixed(5)}
+                      </a>
+                    ) : (
+                      <span>No GPS coords</span>
+                    )}
+                    {confirmReceiptTicket.logistics_delivery_notes && (
+                      <span className="italic truncate max-w-[220px]">
+                        &ldquo;{confirmReceiptTicket.logistics_delivery_notes}&rdquo;
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+                  Warehouse Receipt Confirmation Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={receiptNotes}
+                  onChange={(e) => setReceiptNotes(e.target.value)}
+                  className="w-full p-2.5 rounded-lg border text-sm bg-transparent focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReceiptTicket(null)}
+                  disabled={isConfirmingReceipt}
+                  className="px-4 py-2 border rounded-lg text-sm font-bold text-gray-600 hover:bg-gray-100 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={submitConfirmReceipt}
+                  disabled={isConfirmingReceipt}
+                  className="px-5 py-2 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 transition flex items-center gap-2 shadow disabled:opacity-50"
+                >
+                  {isConfirmingReceipt ? (
+                    <>
+                      <FaSpinner className="animate-spin text-sm" />
+                      Confirming...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="w-4 h-4" />
+                      Confirm Physical Receipt
+                    </>
                   )}
                 </button>
               </div>

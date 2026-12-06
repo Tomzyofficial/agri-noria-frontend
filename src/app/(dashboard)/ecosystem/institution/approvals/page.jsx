@@ -172,6 +172,7 @@ export default function FinanceApprovalsPage() {
     rejectedValue: 0,
   };
   const ecosystemTreasury = treasuryJson?.success ? treasuryJson?.data?.ecosystem_treasury || 0 : 0;
+  const heldInEscrow = treasuryJson?.success ? treasuryJson?.data?.held_in_escrow || 0 : 0;
   const distributors = Array.isArray(distJson?.data) ? distJson.data : [];
   const programs = Array.isArray(programsJson?.data) ? programsJson.data : [];
   const programSettlements = Array.isArray(settlementsJson?.data?.settlements) ? settlementsJson.data.settlements : [];
@@ -398,9 +399,16 @@ export default function FinanceApprovalsPage() {
     {
       label: "Global Treasury",
       value: `₦${ecosystemTreasury.toLocaleString()}`,
-      sub: "Platform Liquidity",
+      sub: "Company / Fee Account",
       icon: <Wallet className="w-5 h-5 text-emerald-500" />,
       accent: "border-emerald-500/30 bg-emerald-500/5",
+    },
+    {
+      label: "Escrow Pool",
+      value: `₦${heldInEscrow.toLocaleString()}`,
+      sub: "Buyer & Off-Taker Sales Escrow",
+      icon: <ShieldCheck className="w-5 h-5 text-cyan-500" />,
+      accent: "border-cyan-500/30 bg-cyan-500/5",
     },
     {
       label: "Stage 1: Fund Release",
@@ -467,7 +475,7 @@ export default function FinanceApprovalsPage() {
       </div>
 
       {/* Top Metrics Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
         {statCards.map((s, idx) => (
           <div
             key={idx}

@@ -18,7 +18,7 @@ import {
   FaUser,
   FaBoxes,
 } from "react-icons/fa";
-import { Clock, CheckCircle2, AlertCircle, RefreshCw, Pencil, Check, X, Landmark } from "lucide-react";
+import { Clock, CheckCircle2, AlertCircle, RefreshCw, Pencil, Check, X, Landmark, Truck, ShieldCheck, MapPin, Loader2, Phone } from "lucide-react";
 import { toast } from "react-toastify";
 import { Button } from "@/components/ui/Button";
 
@@ -49,6 +49,16 @@ export default function SalesDistributionDashboard() {
   // Modal management states
   const [showWarehouseModal, setShowWarehouseModal] = useState(false);
   const [showOrderModal, setShowOrderModal] = useState(false);
+
+  // Logistics & Fleet Assignment Modal State
+  const [assignModalOrder, setAssignModalOrder] = useState(null);
+  const [logisticsProviders, setLogisticsProviders] = useState([]);
+  const [loadingProviders, setLoadingProviders] = useState(false);
+  const [selectedProviderId, setSelectedProviderId] = useState("");
+  const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const [assignPickupLocation, setAssignPickupLocation] = useState("Central Ecosystem Warehouse");
+  const [assignHaulageFee, setAssignHaulageFee] = useState("0");
+  const [submittingAssign, setSubmittingAssign] = useState(false);
 
   // Forms states
   const [warehouseForm, setWarehouseForm] = useState({
@@ -108,6 +118,9 @@ export default function SalesDistributionDashboard() {
           "processing",
           "processed",
           "in_progress",
+          "in_transit",
+          "awaiting_buyer_confirmation",
+          "awaiting_logistics_confirmation",
           "delivered",
           "completed",
         ];
@@ -230,29 +243,118 @@ export default function SalesDistributionDashboard() {
     }
   };
 
-  const assignDistributor = async (orderId, distributorId) => {
-    if (!distributorId) return toast.error("Please select an ecosystem logistics partner");
+  const openAssignModal = async (order) => {
+    setAssignModalOrder(order);
+    setSelectedProviderId(order.distributor_id ? String(order.distributor_id) : "");
+    setSelectedVehicleId(order.vehicle_id ? String(order.vehicle_id) : "");
+    setAssignPickupLocation(order.pickup_location || "Central Ecosystem Warehouse");
+    setAssignHaulageFee(order.logistics_fee != null ? String(order.logistics_fee) : "0");
+    setLoadingProviders(true);
     try {
-      const res = await fetch(
-        "/api/proxy/pipeline/buyer-orders/assign-distributor",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            order_id: orderId,
-            distributor_id: distributorId,
-          }),
+      const res = await fetch("/api/proxy/vendor/commodity-operations/providers/logistics", {
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (json.success && Array.isArray(json.data)) {
+        setLogisticsProviders(json.data);
+        const existingProvider = order.distributor_id
+          ? json.data.find((p) => String(p.id) === String(order.distributor_id))
+          : null;
+        if (existingProvider) {
+          setSelectedProviderId(String(existingProvider.id));
+          const veh =
+            (existingProvider.vehicles || []).find((v) => String(v.id) === String(order.vehicle_id)) ||
+            existingProvider.vehicles?.[0];
+          if (veh) {
+            setSelectedVehicleId(String(veh.id));
+            if (!order.logistics_fee) {
+              setAssignHaulageFee(String(veh.base_amount || veh.rate_amount || 0));
+            }
+          }
         }
-      );
+      } else {
+        setLogisticsProviders([]);
+      }
+    } catch {
+      toast.error("Failed to load logistics providers & fleet");
+      setLogisticsProviders([]);
+    } finally {
+      setLoadingProviders(false);
+    }
+  };
+
+  const closeAssignModal = () => {
+    setAssignModalOrder(null);
+    setSelectedProviderId("");
+    setSelectedVehicleId("");
+    setAssignPickupLocation("Central Ecosystem Warehouse");
+    setAssignHaulageFee("0");
+  };
+
+  const handleProviderSelectChange = (providerId) => {
+    setSelectedProviderId(providerId);
+    const provider = logisticsProviders.find((p) => String(p.id) === String(providerId));
+    const firstVehicle = provider?.vehicles?.[0] || null;
+    if (firstVehicle) {
+      setSelectedVehicleId(String(firstVehicle.id));
+      setAssignHaulageFee(String(firstVehicle.base_amount || firstVehicle.rate_amount || 0));
+    } else {
+      setSelectedVehicleId("");
+      setAssignHaulageFee("0");
+    }
+  };
+
+  const handleVehicleSelectChange = (vehicleId) => {
+    setSelectedVehicleId(vehicleId);
+    const provider = logisticsProviders.find((p) => String(p.id) === String(selectedProviderId));
+    const vehicle = (provider?.vehicles || []).find((v) => String(v.id) === String(vehicleId));
+    if (vehicle) {
+      setAssignHaulageFee(String(vehicle.base_amount || vehicle.rate_amount || 0));
+    }
+  };
+
+  const handleConfirmAssignLogistics = async (e) => {
+    e.preventDefault();
+    if (!assignModalOrder) return;
+    if (!selectedProviderId) {
+      return toast.error("Please select an ecosystem logistics provider.");
+    }
+    const provider = logisticsProviders.find((p) => String(p.id) === String(selectedProviderId));
+    const vehicles = provider?.vehicles || [];
+    const vehicle = vehicles.find((v) => String(v.id) === String(selectedVehicleId)) || null;
+    if (vehicles.length > 0 && !vehicle) {
+      return toast.error("Please select a delivery vehicle from the provider's fleet.");
+    }
+
+    setSubmittingAssign(true);
+    try {
+      const res = await fetch("/api/proxy/pipeline/buyer-orders/assign-distributor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id: assignModalOrder.id,
+          distributor_id: selectedProviderId,
+          vehicle_id: vehicle?.id || null,
+          vehicle_title: vehicle ? `${vehicle.title} (${vehicle.vehicle_type || "Truck"})` : null,
+          vehicle_plate: vehicle?.license_plate || null,
+          pickup_location: assignPickupLocation?.trim() || "Central Ecosystem Warehouse",
+          logistics_fee: Number(assignHaulageFee) || 0,
+          estimated_distance_km: provider?.distance_km ?? null,
+        }),
+      });
       const data = await res.json();
-      if (res.ok) {
-        toast.success("Logistics partner assigned successfully");
+      if (res.ok && data.success !== false) {
+        toast.success("Logistics provider & vehicle assigned — dispatch ticket sent to Logistics Portal!");
+        closeAssignModal();
         fetchEcosystemOrders();
+        fetchStats();
       } else {
         toast.error(data.error || "Failed to assign logistics partner");
       }
-    } catch (err) {
-      toast.error("Network error");
+    } catch {
+      toast.error("Network error assigning logistics");
+    } finally {
+      setSubmittingAssign(false);
     }
   };
 
@@ -335,6 +437,10 @@ export default function SalesDistributionDashboard() {
           ? order.status === "assigned" || !!order.distributor_id
           : statusFilter === "processing"
           ? order.status === "processing" || order.status === "in_progress"
+          : statusFilter === "in_transit"
+          ? order.status === "in_transit" ||
+            order.status === "awaiting_buyer_confirmation" ||
+            order.status === "awaiting_logistics_confirmation"
           : statusFilter === "delivered"
           ? order.status === "delivered" || order.status === "completed"
           : true;
@@ -491,6 +597,7 @@ export default function SalesDistributionDashboard() {
               { id: "paid", label: "Paid / Ready" },
               { id: "assigned", label: "Assigned" },
               { id: "processing", label: "Processing" },
+              { id: "in_transit", label: "In Transit / POD" },
               { id: "delivered", label: "Delivered" },
             ].map((tab) => (
               <button
@@ -680,73 +787,126 @@ export default function SalesDistributionDashboard() {
                   </div>
 
                   {/* Card Controls Footer: Ecosystem Logistics Assign & Status Update */}
-                  <div className="pt-3 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    {/* Ecosystem Logistics Assignment */}
-                    <div className="flex items-center gap-2">
+                  <div className="pt-3 border-t border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    {/* Ecosystem Logistics & Vehicle Assignment */}
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
                         Logistics Partner:
                       </span>
                       {order.distributor_id ? (
-                        <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-3 py-1.5 rounded-xl border border-blue-500/20">
-                          {ecosystemLogistics.find((l) => l.id === order.distributor_id)?.enterprise_name ||
-                            ecosystemLogistics.find((l) => l.id === order.distributor_id)?.name ||
-                            distributors.find((d) => d.id === order.distributor_id)?.name ||
-                            distributors.find((d) => d.id === order.distributor_id)?.fname ||
-                            "Assigned"}
-                        </span>
+                        <>
+                          <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-3 py-1.5 rounded-xl border border-blue-500/20 flex items-center gap-1.5">
+                            <Truck className="w-3.5 h-3.5" />
+                            <span>
+                              {order.logistics_partner_name ||
+                                ecosystemLogistics.find((l) => l.id === order.distributor_id)?.enterprise_name ||
+                                ecosystemLogistics.find((l) => l.id === order.distributor_id)?.name ||
+                                distributors.find((d) => d.id === order.distributor_id)?.name ||
+                                distributors.find((d) => d.id === order.distributor_id)?.fname ||
+                                "Assigned Carrier"}
+                            </span>
+                          </span>
+                          {order.vehicle_title && (
+                            <span className="text-[11px] font-bold text-slate-200 bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-700">
+                              {order.vehicle_title}
+                              {order.vehicle_plate ? ` • ${order.vehicle_plate}` : ""}
+                            </span>
+                          )}
+                          {order.logistics_ticket_number && (
+                            <span className="text-[11px] font-mono font-bold text-indigo-300 bg-indigo-500/10 px-2.5 py-1.5 rounded-xl border border-indigo-500/20">
+                              {order.logistics_ticket_number}
+                              {order.logistics_ticket_status
+                                ? ` (${order.logistics_ticket_status.replace(/_/g, " ")})`
+                                : ""}
+                            </span>
+                          )}
+                          {order.logistics_ticket_id && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border ${
+                                  order.logistics_confirmed_delivery
+                                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                    : "bg-amber-500/10 text-amber-300 border-amber-500/20"
+                                }`}
+                              >
+                                {order.logistics_confirmed_delivery ? "✓ Logistics POD" : "⏳ Logistics POD"}
+                              </span>
+                              <span
+                                className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border ${
+                                  order.buyer_confirmed_delivery
+                                    ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                    : "bg-amber-500/10 text-amber-300 border-amber-500/20"
+                                }`}
+                              >
+                                {order.buyer_confirmed_delivery ? "✓ Buyer Confirmed" : "⏳ Buyer Receipt"}
+                              </span>
+                            </div>
+                          )}
+                          {order.status === "assigned" &&
+                            (!order.logistics_ticket_status || order.logistics_ticket_status === "pending") && (
+                              <button
+                                type="button"
+                                onClick={() => openAssignModal(order)}
+                                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition cursor-pointer"
+                              >
+                                Change Vehicle
+                              </button>
+                            )}
+                        </>
                       ) : (
-                        <select
-                          className="bg-slate-800 text-slate-200 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold focus:border-blue-500 focus:outline-none"
-                          onChange={(e) => assignDistributor(order.id, e.target.value)}
-                          defaultValue=""
+                        <button
+                          type="button"
+                          onClick={() => openAssignModal(order)}
+                          className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 flex items-center gap-1.5 transition cursor-pointer"
                         >
-                          <option value="" disabled>
-                            Select Ecosystem Logistics...
-                          </option>
-                          {ecosystemLogistics.map((l) => (
-                            <option key={l.id} value={l.id} className="bg-slate-900 text-white">
-                              {l.enterprise_name || l.name || `${l.fname || ""} ${l.lname || ""}`.trim()} ({l.role})
-                            </option>
-                          ))}
-                        </select>
+                          <Truck className="w-3.5 h-3.5" />
+                          <span>Assign Logistics &amp; Vehicle</span>
+                        </button>
                       )}
                     </div>
 
                     {/* Status Update Control */}
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
                         Process Status:
                       </span>
-                      <select
-                        className="bg-slate-800 text-white border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold uppercase tracking-wider focus:border-blue-500 focus:outline-none"
-                        value={order.status}
-                        onChange={(e) => updateOrderStatus(order.id, e.target.value)}
-                      >
-                        <option value="paid" className="bg-slate-900 text-white">
-                          Paid
-                        </option>
-                        <option value="assigned" className="bg-slate-900 text-white">
-                          Assigned
-                        </option>
-                        <option value="ready_for_sales" className="bg-slate-900 text-white">
-                          Ready For Sales
-                        </option>
-                        <option value="processing" className="bg-slate-900 text-white">
-                          Processing
-                        </option>
-                        <option value="in_progress" className="bg-slate-900 text-white">
-                          In Progress
-                        </option>
-                        <option value="in_transit" className="bg-slate-900 text-white">
-                          In Transit
-                        </option>
-                        <option value="delivered" className="bg-slate-900 text-white">
-                          Delivered
-                        </option>
-                        <option value="completed" className="bg-slate-900 text-white">
-                          Completed
-                        </option>
-                      </select>
+                      {["in_transit", "awaiting_buyer_confirmation", "awaiting_logistics_confirmation", "delivered", "completed"].includes(
+                        (order.status || "").toLowerCase()
+                      ) ? (
+                        <OrderStatusBadge status={order.status} />
+                      ) : (
+                        <select
+                          className="bg-slate-800 text-white border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold uppercase tracking-wider focus:border-blue-500 focus:outline-none"
+                          value={order.status}
+                          onChange={(e) => updateOrderStatus(order.id, e.target.value)}
+                        >
+                          <option value="paid" className="bg-slate-900 text-white">
+                            Paid
+                          </option>
+                          <option value="assigned" className="bg-slate-900 text-white">
+                            Assigned
+                          </option>
+                          <option value="ready_for_sales" className="bg-slate-900 text-white">
+                            Ready For Sales
+                          </option>
+                          <option value="processing" className="bg-slate-900 text-white">
+                            Processing
+                          </option>
+                          <option value="in_progress" className="bg-slate-900 text-white">
+                            In Progress
+                          </option>
+                          {!order.distributor_id && !order.logistics_ticket_id && (
+                            <>
+                              <option value="delivered" className="bg-slate-900 text-white">
+                                Delivered
+                              </option>
+                              <option value="completed" className="bg-slate-900 text-white">
+                                Completed
+                              </option>
+                            </>
+                          )}
+                        </select>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1114,6 +1274,193 @@ export default function SalesDistributionDashboard() {
           </div>
         </div>
       )}
+
+      {/* ASSIGN LOGISTICS PROVIDER & VEHICLE MODAL */}
+      {assignModalOrder && (() => {
+        const selectedProvider =
+          logisticsProviders.find((p) => String(p.id) === String(selectedProviderId)) || null;
+        const providerVehicles = selectedProvider?.vehicles || [];
+        return (
+          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+            <div className="bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-xl w-full max-h-[92vh] overflow-y-auto border border-slate-800 shadow-2xl space-y-5 text-white animate-in zoom-in-95 duration-200">
+              <div className="flex justify-between items-start pb-3 border-b border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                    <Truck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black tracking-tight">
+                      Assign Logistics Provider &amp; Vehicle
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Order #{assignModalOrder.id.slice(0, 8)} • {assignModalOrder.buyer_name || "Buyer"}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeAssignModal}
+                  className="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Order Summary Box */}
+              <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <span className="text-[10px] font-black uppercase text-slate-400 block">
+                    Commodity &amp; Quantity
+                  </span>
+                  <span className="font-bold text-slate-100 mt-0.5 block">
+                    {assignModalOrder.items?.length
+                      ? `${assignModalOrder.items[0].product_name || "Commodity"} (${assignModalOrder.items[0].quantity} units)`
+                      : "Standard Commodity Order"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase text-slate-400 block">
+                    Buyer Destination
+                  </span>
+                  <span className="font-bold text-emerald-300 mt-0.5 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{assignModalOrder.delivery_address || "Specified by buyer"}</span>
+                  </span>
+                </div>
+              </div>
+
+              {loadingProviders ? (
+                <div className="py-12 text-center space-y-2">
+                  <Loader2 className="w-7 h-7 text-blue-400 animate-spin mx-auto" />
+                  <p className="text-xs font-bold text-slate-400">
+                    Loading verified logistics providers &amp; active vehicles...
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleConfirmAssignLogistics} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                      1. Select Verified Logistics Provider *
+                    </label>
+                    <select
+                      value={selectedProviderId}
+                      onChange={(e) => handleProviderSelectChange(e.target.value)}
+                      required
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                    >
+                      <option value="">Choose a logistics company...</option>
+                      {logisticsProviders.map((prov) => (
+                        <option key={prov.id} value={prov.id} className="bg-slate-900">
+                          {prov.company_name || "Carrier"} — {prov.location || "Nigeria"}
+                          {prov.distance_km ? ` (${prov.distance_km} km away)` : ""}
+                          {` [${(prov.vehicles || []).length} vehicles]`}
+                        </option>
+                      ))}
+                    </select>
+                    {selectedProvider && (
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300 pt-1">
+                        {selectedProvider.phone && (
+                          <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
+                            <Phone className="w-3 h-3" /> {selectedProvider.phone}
+                          </span>
+                        )}
+                        {selectedProvider.location && (
+                          <span className="text-slate-400">Base: {selectedProvider.location}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedProvider && (
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                        2. Select Dispatch Vehicle {providerVehicles.length > 0 ? "*" : "(Optional)"}
+                      </label>
+                      {providerVehicles.length > 0 ? (
+                        <select
+                          value={selectedVehicleId}
+                          onChange={(e) => handleVehicleSelectChange(e.target.value)}
+                          required
+                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+                        >
+                          <option value="">Choose vehicle...</option>
+                          {providerVehicles.map((v) => (
+                            <option key={v.id} value={v.id} className="bg-slate-900">
+                              {v.title} ({v.vehicle_type || "Truck"}) • Plate: {v.license_plate || "N/A"} • Cap:{" "}
+                              {v.max_tons || (v.max_weight_kg ? `${(v.max_weight_kg / 1000).toFixed(1)}` : "Standard")} MT — Fee: ₦
+                              {Number(v.base_amount || v.rate_amount || 0).toLocaleString()}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
+                          This carrier has not registered specific fleet vehicles yet; assignment will create a general dispatch ticket for them.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                        Pickup Warehouse / Origin *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={assignPickupLocation}
+                        onChange={(e) => setAssignPickupLocation(e.target.value)}
+                        placeholder="e.g. Kano Central Silo / Warehouse"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                        Agreed Haulage Fee (₦)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="100"
+                        value={assignHaulageFee}
+                        onChange={(e) => setAssignHaulageFee(e.target.value)}
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-emerald-300 focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[11px] text-blue-200 flex items-start gap-2">
+                    <ShieldCheck className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                    <span>
+                      Dispatching sends an active haulage ticket to Logistics for <strong>Accept &amp; Dispatch</strong> and requires <strong>both Logistics POD and Buyer confirmation</strong> to finalize delivery.
+                    </span>
+                  </div>
+
+                  <div className="flex gap-3 pt-2">
+                    <Button
+                      type="button"
+                      onClick={closeAssignModal}
+                      disabled={submittingAssign}
+                      variant="ghost"
+                      className="flex-1 bg-slate-800 hover:bg-slate-750 text-slate-300 font-bold py-3 rounded-xl text-xs"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={submittingAssign || !selectedProviderId}
+                      className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-black py-3 rounded-xl text-xs uppercase tracking-wider"
+                    >
+                      {submittingAssign ? "Dispatching Ticket..." : "Confirm & Dispatch to Logistics"}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -1179,6 +1526,20 @@ function OrderStatusBadge({ status }) {
   if (s === "processing" || s === "in_progress") {
     return (
       <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
+        {status.replace(/_/g, " ")}
+      </span>
+    );
+  }
+  if (s === "in_transit") {
+    return (
+      <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+        In Transit
+      </span>
+    );
+  }
+  if (s === "awaiting_buyer_confirmation" || s === "awaiting_logistics_confirmation") {
+    return (
+      <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
         {status.replace(/_/g, " ")}
       </span>
     );

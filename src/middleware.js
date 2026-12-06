@@ -331,8 +331,7 @@ export default async function middleware(request) {
                   if ((userRole === "cluster supervisor" || userRole?.includes("supervisor")) && (
                      pathname.startsWith("/ecosystem/program-management/monitoring") ||
                      pathname.startsWith("/ecosystem/program-management/approvals") ||
-                     pathname.startsWith("/ecosystem/program-management/loop") ||
-                     pathname.startsWith("/ecosystem/program-management/harvest")
+                     pathname.startsWith("/ecosystem/program-management/loop")
                   )) {
                      return NextResponse.redirect(new URL("/ecosystem/program-management", request.url));
                   }

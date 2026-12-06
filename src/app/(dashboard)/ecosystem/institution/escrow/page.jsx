@@ -126,12 +126,17 @@ export default function EscrowPage() {
                 Sync / Issue All Bank Accounts
               </Button>
             </div>
-            <h3 className="text-2xl font-black">{bankDirectory.escrowAccount?.account_name || "Agri-Noria Escrow Trust Account"}</h3>
+            <h3 className="text-3xl font-black">
+              ₦{parseFloat(bankDirectory.escrowAccount?.balance ?? bankDirectory.companyAccount?.held_in_escrow ?? 0).toLocaleString()}
+            </h3>
+            <p className="text-xs font-bold text-emerald-100">
+              {bankDirectory.escrowAccount?.account_name || "Agri-Noria Escrow Trust Account"} (Buyer &amp; Off-Taker Sales Escrow)
+            </p>
             <p className="text-xs font-mono text-emerald-200">
               Acct: {bankDirectory.escrowAccount?.account_number || "Pending"} • {bankDirectory.escrowAccount?.bank_name || "Agri-Noria Escrow Trust Bank"}
             </p>
             <p className="text-xs text-emerald-100">
-              Total Ecosystem Accounts Provisioned: <strong>{(bankDirectory.accounts || []).length}</strong> (Non-withdrawable clusters & escrow locked)
+              Total Ecosystem Accounts Provisioned: <strong>{(bankDirectory.accounts || []).length}</strong> (Non-withdrawable clusters &amp; escrow locked)
             </p>
           </CardContent>
         </Card>

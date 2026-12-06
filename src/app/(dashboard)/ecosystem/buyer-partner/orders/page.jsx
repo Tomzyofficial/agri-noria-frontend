@@ -1,7 +1,7 @@
 "use client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { useState, useEffect, Suspense } from "react";
-import { Search, Filter, ShoppingCart, Clock, CheckCircle, AlertCircle, Package, ShieldCheck } from "lucide-react";
+import { Search, Filter, ShoppingCart, Clock, CheckCircle, AlertCircle, Package, ShieldCheck, Truck, MapPin, X, Loader2 } from "lucide-react";
 import { useBuyerData } from "../useBuyerData";
 import { Button } from "@/components/ui/Button";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -15,7 +15,7 @@ export default function OrdersPage() {
 }
 
 function OrdersContent() {
-   const { loading, buyerOrders, forwardContracts, payForOrder, verifyOrderPayment } = useBuyerData();
+   const { loading, buyerOrders, forwardContracts, payForOrder, verifyOrderPayment, confirmOrderDelivery } = useBuyerData();
    const [filteredOrders, setFilteredOrders] = useState([]);
    const [filteredContracts, setFilteredContracts] = useState([]);
    const [activeTab, setActiveTab] = useState("marketplace");
@@ -24,7 +24,19 @@ function OrdersContent() {
    const searchParams = useSearchParams();
    const router = useRouter();
 
-   const statuses = ["PENDING", "PAYMENT_PROCESSING", "PAYMENT_PENDING_FINANCE", "READY_FOR_SALES", "PROCESSING", "DELIVERED", "CANCELLED"];
+   const statuses = [
+      "PENDING",
+      "PAYMENT_PROCESSING",
+      "PAYMENT_PENDING_FINANCE",
+      "READY_FOR_SALES",
+      "ASSIGNED",
+      "PROCESSING",
+      "IN_TRANSIT",
+      "AWAITING_BUYER_CONFIRMATION",
+      "AWAITING_LOGISTICS_CONFIRMATION",
+      "DELIVERED",
+      "CANCELLED",
+   ];
 
    useEffect(() => {
       const reference = searchParams.get("reference");
@@ -125,7 +137,7 @@ function OrdersContent() {
                   filteredOrders.length > 0 ? (
                      <div className="space-y-4">
                         {filteredOrders.map((order) => (
-                           <OrderRow key={order.id} order={order} onPay={payForOrder} />
+                           <OrderRow key={order.id} order={order} onPay={payForOrder} onConfirmDelivery={confirmOrderDelivery} />
                         ))}
                      </div>
                   ) : (
@@ -154,8 +166,11 @@ function OrdersContent() {
    );
 }
 
-function OrderRow({ order, onPay }) {
+function OrderRow({ order, onPay, onConfirmDelivery }) {
    const [paying, setPaying] = useState(false);
+   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+   const [confirmNotes, setConfirmNotes] = useState("Goods inspected and received in good condition.");
+   const [confirmingDelivery, setConfirmingDelivery] = useState(false);
 
    const getStatusInfo = (status) => {
       const s = (status || "").toUpperCase();
@@ -176,7 +191,11 @@ function OrderRow({ order, onPay }) {
          case "ASSIGNED":
          case "SHIPPED":
          case "IN_TRANSIT":
-            return { icon: <ShoppingCart className="w-3 h-3" />, color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400" };
+            return { icon: <Truck className="w-3 h-3" />, color: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400" };
+         case "AWAITING_BUYER_CONFIRMATION":
+            return { icon: <Clock className="w-3 h-3" />, color: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" };
+         case "AWAITING_LOGISTICS_CONFIRMATION":
+            return { icon: <Clock className="w-3 h-3" />, color: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" };
          case "DELIVERED":
             return { icon: <CheckCircle className="w-3 h-3" />, color: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400" };
          case "CANCELLED":
@@ -192,49 +211,226 @@ function OrderRow({ order, onPay }) {
       setPaying(false);
    };
 
+   const handleSubmitDeliveryConfirmation = async () => {
+      if (!onConfirmDelivery) return;
+      setConfirmingDelivery(true);
+      const result = await onConfirmDelivery(order.id, confirmNotes);
+      setConfirmingDelivery(false);
+      if (result) {
+         setConfirmModalOpen(false);
+      }
+   };
+
    const { icon, color } = getStatusInfo(order.status);
    const itemCount = order.items ? (Array.isArray(order.items) ? order.items.length : 1) : 0;
+   const statusLower = (order.status || "").toLowerCase();
+   const canBuyerConfirmDelivery = Boolean(
+      order.distributor_id &&
+      !order.buyer_confirmed_delivery &&
+      ["assigned", "processing", "in_progress", "shipped", "in_transit", "awaiting_buyer_confirmation"].includes(statusLower)
+   );
 
    return (
-      <div className="p-6 bg-gray-50/50 dark:bg-gray-900/30 rounded-3xl border border-gray-100 dark:border-gray-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 hover:shadow-lg transition-all group">
-         <div className="flex items-center gap-6">
-            <div className="w-14 h-14 bg-white dark:bg-gray-800 rounded-2xl flex items-center justify-center shadow-sm group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-               <Package size={24} />
+      <div className="p-6 bg-gray-50/50 dark:bg-gray-900/30 rounded-3xl border border-gray-100 dark:border-gray-800 flex flex-col gap-4 hover:shadow-lg transition-all group">
+         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+            <div className="flex items-center gap-6">
+               <div className="w-14 h-14 bg-white dark:bg-gray-800 rounded-2xl flex items-center justify-center shadow-sm group-hover:bg-indigo-600 group-hover:text-white transition-colors shrink-0">
+                  <Package size={24} />
+               </div>
+               <div>
+                  <h3 className="text-lg font-black">{order.buyer_name || "Ecosystem Order"}</h3>
+                  <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">Order ID: {order.id.split('-')[0]} • {itemCount} items</p>
+                  <div className="flex flex-wrap items-center gap-2 mt-2">
+                     {order.payment_status && order.payment_status !== "unpaid" && (
+                        <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-md">
+                           <ShieldCheck size={10} /> {order.payment_status.replaceAll("_", " ")}
+                        </span>
+                     )}
+                     {order.logistics_ticket_id && (
+                        <>
+                           <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${order.logistics_confirmed_delivery ? "text-emerald-700 bg-emerald-50 dark:bg-emerald-900/20" : "text-amber-700 bg-amber-50 dark:bg-amber-900/20"}`}>
+                              <Truck size={10} /> {order.logistics_confirmed_delivery ? "Logistics POD Submitted" : "In Logistics Transit"}
+                           </span>
+                           <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${order.buyer_confirmed_delivery ? "text-emerald-700 bg-emerald-50 dark:bg-emerald-900/20" : "text-blue-700 bg-blue-50 dark:bg-blue-900/20"}`}>
+                              <CheckCircle size={10} /> {order.buyer_confirmed_delivery ? "You Confirmed Receipt" : "Awaiting Your Confirmation"}
+                           </span>
+                        </>
+                     )}
+                  </div>
+               </div>
             </div>
-            <div>
-               <h3 className="text-lg font-black">{order.buyer_name || "Ecosystem Order"}</h3>
-               <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">Order ID: {order.id.split('-')[0]} • {itemCount} items</p>
-               {order.payment_status && order.payment_status !== "unpaid" && (
-                  <span className="inline-flex items-center gap-1 mt-2 text-[9px] font-black uppercase tracking-widest text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20 px-2 py-0.5 rounded-md">
-                     <ShieldCheck size={10} /> {order.payment_status.replaceAll("_", " ")}
+            <div className="flex flex-col items-end shrink-0">
+               <p className="text-2xl font-black tracking-tighter">₦{parseFloat(order.total_amount).toLocaleString()}</p>
+               <div className="flex items-center gap-3 mt-2">
+                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{new Date(order.created_at).toLocaleDateString()}</span>
+                  <span className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 ${color}`}>
+                     {icon} {(order.status || "").replace(/_/g, " ")}
                   </span>
+               </div>
+
+               {order.status === "pending" && (
+                  <Button
+                     onClick={handlePayment}
+                     disabled={paying}
+                     className="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-6 text-[10px] font-black uppercase tracking-widest shadow-xl shadow-indigo-500/20"
+                  >
+                     {paying ? "Processing..." : "Pay with Paystack"}
+                  </Button>
+               )}
+               {order.status === "payment_pending_finance" && (
+                  <p className="mt-3 text-[10px] font-black uppercase tracking-widest text-violet-600">
+                     Awaiting finance confirmation
+                  </p>
+               )}
+               {canBuyerConfirmDelivery && (
+                  <Button
+                     onClick={() => {
+                        setConfirmNotes("Goods inspected and received in good condition.");
+                        setConfirmModalOpen(true);
+                     }}
+                     className="mt-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl px-5 text-[10px] font-black uppercase tracking-widest shadow-lg shadow-emerald-500/20 flex items-center gap-1.5"
+                  >
+                     <CheckCircle className="w-3.5 h-3.5" /> Confirm Delivery Received
+                  </Button>
                )}
             </div>
          </div>
-         <div className="flex flex-col items-end shrink-0">
-            <p className="text-2xl font-black tracking-tighter">₦{parseFloat(order.total_amount).toLocaleString()}</p>
-            <div className="flex items-center gap-3 mt-2">
-               <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{new Date(order.created_at).toLocaleDateString()}</span>
-               <span className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 ${color}`}>
-                  {icon} {order.status}
-               </span>
+
+         {/* Assigned Logistics & POD Preview Strip */}
+         {order.distributor_id && (
+            <div className="pt-3 border-t border-gray-200/70 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+               <div className="flex flex-wrap items-center gap-3 text-gray-600 dark:text-gray-300">
+                  <span className="inline-flex items-center gap-1.5 font-bold">
+                     <Truck className="w-3.5 h-3.5 text-indigo-500" />
+                     {order.logistics_partner_name || "Assigned Logistics Carrier"}
+                  </span>
+                  {order.vehicle_title && (
+                     <span className="font-mono text-[11px] bg-white dark:bg-gray-800 px-2.5 py-0.5 rounded-lg border border-gray-200 dark:border-gray-700">
+                        {order.vehicle_title}{order.vehicle_plate ? ` • ${order.vehicle_plate}` : ""}
+                     </span>
+                  )}
+                  {order.logistics_ticket_number && (
+                     <span className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 font-bold">
+                        Ticket #{order.logistics_ticket_number}
+                     </span>
+                  )}
+               </div>
+
+               {order.delivery_proof_url && (
+                  <div className="flex items-center gap-2.5">
+                     <a
+                        href={order.delivery_proof_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-bold text-emerald-600 hover:underline flex items-center gap-1"
+                     >
+                        View Logistics POD Photo
+                     </a>
+                     {order.delivery_latitude && order.delivery_longitude && (
+                        <a
+                           href={`https://www.google.com/maps?q=${order.delivery_latitude},${order.delivery_longitude}`}
+                           target="_blank"
+                           rel="noreferrer"
+                           className="text-[11px] font-mono text-gray-500 hover:text-emerald-600 flex items-center gap-1"
+                        >
+                           <MapPin className="w-3 h-3" /> GPS
+                        </a>
+                     )}
+                  </div>
+               )}
             </div>
-            
-            {order.status === "pending" && (
-               <Button 
-                  onClick={handlePayment} 
-                  disabled={paying}
-                  className="mt-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-6 text-[10px] font-black uppercase tracking-widest shadow-xl shadow-indigo-500/20"
-               >
-                  {paying ? "Processing..." : "Pay with Paystack"}
-               </Button>
-            )}
-            {order.status === "payment_pending_finance" && (
-               <p className="mt-3 text-[10px] font-black uppercase tracking-widest text-violet-600">
-                  Awaiting finance confirmation
-               </p>
-            )}
-         </div>
+         )}
+
+         {/* Buyer Delivery Confirmation Modal */}
+         {confirmModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+               <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+                  <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between bg-emerald-50 dark:bg-emerald-950/30">
+                     <div>
+                        <h3 className="text-base font-black text-(--foreground) flex items-center gap-2">
+                           <CheckCircle className="w-5 h-5 text-emerald-600" />
+                           Confirm Delivery Received
+                        </h3>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                           Order #{order.id.split('-')[0]} • {order.logistics_partner_name || "Assigned Carrier"}
+                        </p>
+                     </div>
+                     <button
+                        type="button"
+                        onClick={() => setConfirmModalOpen(false)}
+                        className="p-1 text-gray-400 hover:text-gray-600 rounded-lg"
+                     >
+                        <X className="w-5 h-5" />
+                     </button>
+                  </div>
+
+                  <div className="p-6 space-y-4">
+                     {order.delivery_proof_url && (
+                        <div className="space-y-1.5">
+                           <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                              Carrier POD Photo
+                           </span>
+                           <div className="rounded-xl overflow-hidden border border-emerald-200 dark:border-emerald-800 max-h-44">
+                              <img
+                                 src={order.delivery_proof_url}
+                                 alt="Logistics POD"
+                                 className="w-full h-44 object-cover"
+                              />
+                           </div>
+                           {order.delivery_notes && (
+                              <p className="text-xs text-gray-500 italic">&ldquo;{order.delivery_notes}&rdquo;</p>
+                           )}
+                        </div>
+                     )}
+
+                     {!order.logistics_confirmed_delivery && (
+                        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+                           Note: The logistics carrier has not submitted their offload POD yet. Your confirmation will be recorded, and the order will finalize to Delivered once both parties confirm.
+                        </div>
+                     )}
+
+                     <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-300 mb-1">
+                           Inspection &amp; Receipt Notes (Optional)
+                        </label>
+                        <textarea
+                           rows={2}
+                           value={confirmNotes}
+                           onChange={(e) => setConfirmNotes(e.target.value)}
+                           className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-gray-700 text-sm bg-transparent focus:ring-2 focus:ring-emerald-500 outline-none"
+                        />
+                     </div>
+
+                     <div className="flex items-center justify-end gap-3 pt-2">
+                        <Button
+                           type="button"
+                           variant="outline"
+                           onClick={() => setConfirmModalOpen(false)}
+                           disabled={confirmingDelivery}
+                        >
+                           Cancel
+                        </Button>
+                        <Button
+                           type="button"
+                           onClick={handleSubmitDeliveryConfirmation}
+                           disabled={confirmingDelivery}
+                           className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-2"
+                        >
+                           {confirmingDelivery ? (
+                              <>
+                                 <Loader2 className="w-4 h-4 animate-spin" /> Confirming...
+                              </>
+                           ) : (
+                              <>
+                                 <CheckCircle className="w-4 h-4" /> Confirm Goods Received
+                              </>
+                           )}
+                        </Button>
+                     </div>
+                  </div>
+               </div>
+            </div>
+         )}
       </div>
    );
 }

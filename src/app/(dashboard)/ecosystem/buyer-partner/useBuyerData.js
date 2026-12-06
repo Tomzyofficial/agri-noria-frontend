@@ -185,6 +185,27 @@ export function BuyerDataProvider({ children }) {
       }
    };
 
+   const confirmOrderDelivery = async (orderId, notes = "") => {
+      try {
+         const res = await fetch(`/api/proxy/pipeline/buyer-orders/${orderId}/confirm-delivery`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ notes }),
+         });
+         const data = await res.json();
+         if (res.ok && data.success !== false) {
+            toast.success(data.message || "Delivery receipt confirmed!");
+            fetchOrders();
+            return data;
+         }
+         toast.error(data.error || "Failed to confirm order delivery");
+         return null;
+      } catch {
+         toast.error("Network error confirming order delivery");
+         return null;
+      }
+   };
+
    const refreshData = () => {
       fetchData();
       fetchOrders();
@@ -209,6 +230,7 @@ export function BuyerDataProvider({ children }) {
          placeOrder,
          payForOrder,
          verifyOrderPayment,
+         confirmOrderDelivery,
          createForwardContract
       }}>
          {children}

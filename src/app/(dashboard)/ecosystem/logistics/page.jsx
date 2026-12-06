@@ -271,7 +271,14 @@ export default function LogisticsDashboard() {
       const data = await res.json();
 
       if (data.success) {
-        toast.success("Delivery verified with geospatial proof and completed!");
+        const resultStatus = data?.data?.status;
+        if (resultStatus === "awaiting_storage_confirmation") {
+          toast.success("POD submitted! Awaiting Warehouse receipt confirmation to finalize delivery & release haulage.");
+        } else if (resultStatus === "awaiting_buyer_confirmation") {
+          toast.success("POD submitted! Awaiting Buyer delivery confirmation to finalize delivery & release haulage.");
+        } else {
+          toast.success("Delivery verified with geospatial proof and completed!");
+        }
         closeDeliveryModal();
         fetchData();
       } else {
@@ -307,12 +314,19 @@ export default function LogisticsDashboard() {
       ticket.origin?.toLowerCase().includes(ticketSearch.toLowerCase()) ||
       ticket.destination?.toLowerCase().includes(ticketSearch.toLowerCase()) ||
       ticket.entity_name?.toLowerCase().includes(ticketSearch.toLowerCase());
-    const matchesFilter = ticketFilter === "all" || ticket.status === ticketFilter;
+    const matchesFilter =
+      ticketFilter === "all" ||
+      (ticketFilter === "awaiting_confirmation"
+        ? ticket.status === "awaiting_storage_confirmation" || ticket.status === "awaiting_buyer_confirmation"
+        : ticket.status === ticketFilter);
     return matchesSearch && matchesFilter;
   });
 
   const pendingCount = tickets.filter((t) => t.status === "pending").length;
   const inTransitCount = tickets.filter((t) => t.status === "in_transit").length;
+  const awaitingConfirmationCount = tickets.filter(
+    (t) => t.status === "awaiting_storage_confirmation" || t.status === "awaiting_buyer_confirmation"
+  ).length;
   const deliveredCount = tickets.filter((t) => t.status === "delivered").length;
 
   return (
@@ -505,6 +519,18 @@ export default function LogisticsDashboard() {
               </button>
               <button
                 type="button"
+                onClick={() => setTicketFilter("awaiting_confirmation")}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  ticketFilter === "awaiting_confirmation"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400"
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${ticketFilter === "awaiting_confirmation" ? "bg-white" : "bg-indigo-500"}`} />
+                Awaiting Confirmation ({awaitingConfirmationCount})
+              </button>
+              <button
+                type="button"
                 onClick={() => setTicketFilter("delivered")}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                   ticketFilter === "delivered"
@@ -572,7 +598,11 @@ export default function LogisticsDashboard() {
             {filteredTickets.map((ticket) => {
               const isPending = ticket.status === "pending";
               const isInTransit = ticket.status === "in_transit";
+              const isAwaitingStorage = ticket.status === "awaiting_storage_confirmation";
+              const isAwaitingBuyer = ticket.status === "awaiting_buyer_confirmation";
+              const isAwaitingConfirmation = isAwaitingStorage || isAwaitingBuyer;
               const isDelivered = ticket.status === "delivered";
+              const isBuyerOrder = ticket.source_type === "buyer_order";
 
               return (
                 <div
@@ -591,11 +621,27 @@ export default function LogisticsDashboard() {
                             ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
                             : isInTransit
                             ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
+                            : isAwaitingConfirmation
+                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60"
                             : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
                         }`}
                       >
-                        {ticket.status.replace("_", " ")}
+                        {ticket.status?.replace(/_/g, " ")}
                       </span>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-md font-bold uppercase border ${
+                          isBuyerOrder
+                            ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border-indigo-500/20"
+                            : "bg-teal-500/10 text-teal-600 dark:text-teal-300 border-teal-500/20"
+                        }`}
+                      >
+                        {isBuyerOrder ? "Sales Delivery" : "Harvest Intake"}
+                      </span>
+                      {ticket.cluster_name && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                          {ticket.cluster_name}
+                        </span>
+                      )}
                       {ticket.farm_id && (
                         <span className="text-[10px] px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                           {ticket.farm_id}
@@ -604,10 +650,12 @@ export default function LogisticsDashboard() {
                     </div>
                     <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
                       <span className="font-bold text-gray-900 dark:text-white">
-                        {ticket.entity_name}
+                        {ticket.entity_name || (isBuyerOrder ? "Ecosystem Buyer" : "Farmer")}
                       </span>
                       <span>•</span>
-                      <span className="capitalize">{ticket.entity_role?.replace("_", " ") || "Farmer"}</span>
+                      <span className="capitalize">
+                        {ticket.entity_role?.replace(/_/g, " ") || (isBuyerOrder ? "Buyer / Off-Taker" : "Farmer")}
+                      </span>
                     </div>
 
                     {/* Quick Direct Contact Buttons */}
@@ -675,11 +723,15 @@ export default function LogisticsDashboard() {
                       <div className="space-y-1">
                         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-700 dark:text-gray-300 truncate">
                           <MapPin size={11} className="text-amber-500 shrink-0" />
-                          <span className="truncate">Pickup: {ticket.pickup_location || ticket.origin || "Farm Hub"}</span>
+                          <span className="truncate">
+                            Pickup: {ticket.pickup_location || ticket.origin || (isBuyerOrder ? "Aggregator / Warehouse" : "Farm Hub")}
+                          </span>
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
                           <Building2 size={11} className="shrink-0 text-emerald-600" />
-                          <span className="truncate">Drop: {ticket.destination || "Storage Warehouse"}</span>
+                          <span className="truncate">
+                            Drop: {ticket.destination || ticket.order_delivery_address || (isBuyerOrder ? "Buyer Location" : "Storage Warehouse")}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -781,10 +833,22 @@ export default function LogisticsDashboard() {
                         Mark Delivered & POD
                       </button>
                     )}
+                    {isAwaitingStorage && (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 px-3.5 py-2 rounded-2xl shadow-xs">
+                        <Clock size={14} className="text-amber-600 dark:text-amber-400" />
+                        Awaiting Storage Receipt
+                      </span>
+                    )}
+                    {isAwaitingBuyer && (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 px-3.5 py-2 rounded-2xl shadow-xs">
+                        <Clock size={14} className="text-indigo-600 dark:text-indigo-400" />
+                        Awaiting Buyer Confirmation
+                      </span>
+                    )}
                     {isDelivered && (
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 px-3.5 py-2 rounded-2xl shadow-xs">
                         <CheckCircle size={14} className="text-emerald-600 dark:text-emerald-400" />
-                        Delivered
+                        {ticket.payout_released ? "Delivered • Payout Released" : "Delivered"}
                       </span>
                     )}
                   </div>
@@ -1013,14 +1077,17 @@ export default function LogisticsDashboard() {
                   <span className="text-gray-300 dark:text-gray-700">•</span>
                   <span
                     className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                      selectedTicketModal.status === "pending"
-                        ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
-                        : selectedTicketModal.status === "in_transit"
-                        ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
-                        : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
+                        selectedTicketModal.status === "pending"
+                          ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+                          : selectedTicketModal.status === "in_transit"
+                          ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
+                          : selectedTicketModal.status === "awaiting_storage_confirmation" ||
+                            selectedTicketModal.status === "awaiting_buyer_confirmation"
+                          ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60"
+                          : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
                     }`}
                   >
-                    {selectedTicketModal.status.replace("_", " ")}
+                    {selectedTicketModal.status?.replace(/_/g, " ")}
                   </span>
                 </div>
               </div>
@@ -1219,8 +1286,8 @@ export default function LogisticsDashboard() {
                 </div>
               </div>
 
-              {/* Delivery Proof Details (Delivered Phase) */}
-              {selectedTicketModal.status === "delivered" && selectedTicketModal.delivery_proof_url && (
+              {/* Delivery Proof Details (Delivered or Awaiting Counterparty Confirmation) */}
+              {selectedTicketModal.delivery_proof_url && (
                 <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs uppercase font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
