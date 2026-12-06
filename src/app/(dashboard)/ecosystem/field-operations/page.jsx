@@ -14,6 +14,25 @@ import { Button } from "@/components/ui/Button";
 import { Clock, ShieldAlert, Lock, FileText, ArrowRight, RefreshCw } from "lucide-react";
 import { verifyVendorSession } from "@/actions/session";
 
+// Stored boundaries can be a GeoJSON object, a JSON string, or junk ("" / "null" / truncated text).
+// Never throw during render: return a GeoJSON Feature/FeatureCollection/Geometry, or null.
+function parseBoundaryPolygon(raw) {
+   if (!raw) return null;
+   let value = raw;
+   if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (!trimmed) return null;
+      try {
+         value = JSON.parse(trimmed);
+      } catch {
+         return null;
+      }
+   }
+   if (!value || typeof value !== "object") return null;
+   const validTypes = ["FeatureCollection", "Feature", "Polygon", "MultiPolygon"];
+   return validTypes.includes(value.type) ? value : null;
+}
+
 export default function FieldOperationsDashboard() {
    const [activeSection, setActiveSection] = useState("overview");
    const [loading, setLoading] = useState(true);
@@ -1205,7 +1224,7 @@ export default function FieldOperationsDashboard() {
                               <option value="">-- Select Farmer for Farm Boundary Capture --</option>
                               {officerFarmers.map(f => (
                                  <option key={f.farmer_id} value={f.farmer_id}>
-                                    {f.fname} {f.lname} {f.program_name ? `• [Program: ${f.program_name}]` : '• [Direct Registration]'} | AIN: {f.ain || 'Pending'} | {f.farm_size_hectares ? `${f.farm_size_hectares} Ha` : 'No size'} {f.boundary_polygon ? '✓ (Boundary Mapped)' : '○ (Pending Mapping)'}
+                                    {f.fname} {f.lname} {f.program_name ? `• [Program: ${f.program_name}]` : '• [Direct Registration]'} | AIN: {f.ain || 'Pending'} | {f.farm_size_hectares ? `${f.farm_size_hectares} Ha` : 'No size'} {parseBoundaryPolygon(f.boundary_polygon) ? '✓ (Boundary Mapped)' : '○ (Pending Mapping)'}
                                  </option>
                               ))}
                            </select>
@@ -1214,7 +1233,7 @@ export default function FieldOperationsDashboard() {
                      
                      {selectedFarmer ? (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                           <MapboxFarmCapture key={selectedFarmer.farmer_id} onCapture={handleBoundaryCapture} initialPolygon={typeof selectedFarmer.boundary_polygon === 'string' ? JSON.parse(selectedFarmer.boundary_polygon) : selectedFarmer.boundary_polygon} />
+                           <MapboxFarmCapture key={selectedFarmer.farmer_id} onCapture={handleBoundaryCapture} initialPolygon={parseBoundaryPolygon(selectedFarmer.boundary_polygon)} />
                         </div>
                      ) : (
                         <div className="p-10 text-center bg-gray-50 dark:bg-gray-800 rounded-3xl">
