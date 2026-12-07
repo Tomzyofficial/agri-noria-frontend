@@ -171,14 +171,14 @@ export default function EditServiceListing({ listing }) {
                <div className="space-y-4">
                   <div>
                      <Label htmlFor="title" className="block font-medium">
-                        Service Title *
+                        Service Title
                      </Label>
                      <Input name="title" autoComplete="on" id="title" type="text" value={formData.title} onChange={handleChange} placeholder="e.g. Poultry Farm Construction Services" className="w-full border p-2 rounded" required />
                   </div>
 
                   <div>
                      <Label htmlFor="category" className="block font-medium">
-                        Category *
+                        Category
                      </Label>
                      <select name="category" value={formData.category} onChange={handleChange} placeholder="e.g. Poultry Construction, Fish Farming..." className="w-full border p-2 rounded" required>
                         <option value="">Choose category</option>
@@ -197,7 +197,7 @@ export default function EditServiceListing({ listing }) {
 
                   <div>
                      <Label htmlFor="description" className="block font-medium">
-                        Description *
+                        Description
                      </Label>
                      <Textarea name="description" autoComplete="on" id="description" rows={6} value={formData.description} onChange={handleChange} placeholder="Describe your service in detail..." className="w-full border p-2 rounded" required />
                   </div>
@@ -209,7 +209,7 @@ export default function EditServiceListing({ listing }) {
                <div className="space-y-4">
                   <div>
                      <Label htmlFor="location" className="block font-medium">
-                        Location *
+                        Location
                      </Label>
                      <Input name="location" id="location" autoComplete="on" type="text" value={formData.location} onChange={handleChange} placeholder="e.g. Lagos, Nigeria" className="w-full border p-2 rounded" required />
                   </div>
@@ -233,7 +233,7 @@ export default function EditServiceListing({ listing }) {
             {currentStep === 3 && (
                <div className="space-y-4">
                   <div>
-                     <Label className="block font-medium">Price Type *</Label>
+                     <Label className="block font-medium">Price Type</Label>
                      <select name="price_type" value={formData.price_type} onChange={handleChange} className="w-full border p-2 rounded" required>
                         <option value="">Select price type</option>
                         <option value="fixed">Fixed</option>

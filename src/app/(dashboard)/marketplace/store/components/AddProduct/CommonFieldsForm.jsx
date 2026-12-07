@@ -1,7 +1,6 @@
 "use client";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
-import Image from "next/image";
 import { Textarea } from "@/components/ui/Textarea";
 import ImageUploadPreview from "@/components/dashboard/ImageUploadPreview";
 
@@ -10,7 +9,12 @@ export default function CommonFields({ formData, handleChange, loading, preview 
       <section>
          <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <section className="col-span-2">
-               <ImageUploadPreview preview={preview} handleChange={handleChange} loading={loading} />
+               <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-5 dark:border-white/15 dark:bg-white/5">
+                  <Label className="mb-1 block font-semibold">Gallery images</Label>
+                  <p className="mb-4 text-sm text-gray-500 text-start dark:text-gray-400">Select up to 5 images to show more of the product.</p>
+                  <ImageUploadPreview preview={preview} handleChange={handleChange} loading={loading} inputProps={{ multiple: true }} text="Choose gallery images" />
+                  <p className="mt-2 text-xs text-gray-500 text-start">{preview.length} of 5 images selected · JPG, PNG or WEBP, up to 10 MB each</p>
+               </div>
             </section>
             <div>
                <Label htmlFor="listing_name">Product Name</Label>

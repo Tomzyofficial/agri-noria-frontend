@@ -1,12 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { MAX_FILE_SIZE, imageFileTypes } from "@/utils/otherUtils";
+import { useRouter } from "next/navigation";
 
 export function useProductForm() {
    const [loading, setLoading] = useState(false);
-   const [preview, setPreview] = useState(null);
-
+   const [preview, setPreview] = useState([]);
    const [formData, setFormData] = useState({
       image: null,
       listing_name: "",
@@ -36,6 +36,14 @@ export function useProductForm() {
          warranty: "",
       },
    });
+   const router = useRouter();
+
+   useEffect(
+      () => () => {
+         preview.forEach((url) => URL.revokeObjectURL(url));
+      },
+      [preview]
+   );
 
    const handleChange = (e) => {
       const { name, type, value, files } = e.target;
@@ -217,7 +225,8 @@ export function useProductForm() {
 
          toast.success(data.message || "Product listed successfully.");
          Object.keys(formData).forEach((key) => setFormData((prev) => ({ ...prev, [key]: "" })));
-         setPreview(null);
+         setPreview([]);
+         router.push("/marketplace/store/products");
       } catch (err) {
          toast.error(err.message || "Something went wrong. Try again.");
       } finally {

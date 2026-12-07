@@ -1,24 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "react-toastify";
 import { FaAsterisk } from "react-icons/fa";
 import { Button } from "@/components/ui/Button";
-import { Check } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Textarea } from "@/components/ui/Textarea";
 import SubmitButton from "@/components/dashboard/SubmitButton";
 import { editPortfolioSchema } from "@/_lib/validations/validateFarmDevPortfolio";
-import Image from "next/image";
+import ImageUploadPreview from "@/components/dashboard/ImageUploadPreview";
 
 export default function EditPortfolioForm({ project }) {
    const router = useRouter();
    const [currentStep, setCurrentStep] = useState(1);
    const [loading, setLoading] = useState(false);
+   const [featuredImagePreview, setFeaturedImagePreview] = useState(project.featured_image || null);
+   const [galleryImagePreviews, setGalleryImagePreviews] = useState(project.gallery_images || []);
+
+   useEffect(
+      () => () => {
+         featuredImagePreview && URL.revokeObjectURL(featuredImagePreview);
+         galleryImagePreviews.forEach((url) => URL.revokeObjectURL(url));
+      },
+      [featuredImagePreview, galleryImagePreviews]
+   );
 
    const totalSteps = 3;
 
@@ -76,12 +85,14 @@ export default function EditPortfolioForm({ project }) {
    // FILE HANDLERS
    const handleFeaturedImage = (e) => {
       const file = e.target.files?.[0];
+      setFeaturedImagePreview(file ? URL.createObjectURL(file) : null);
       setValue("featured_image", file, { shouldValidate: true });
    };
 
    const handleGalleryImages = (e) => {
       const files = Array.from(e.target.files || []);
-      setValue("gallery_images", files);
+      setGalleryImagePreviews(files.map((file) => URL.createObjectURL(file)));
+      setValue("gallery_images", files, { shouldValidate: true, shouldDirty: true, shouldTouch: true });
    };
 
    // FINAL SUBMIT
@@ -128,8 +139,7 @@ export default function EditPortfolioForm({ project }) {
             throw new Error(result.error || "Failed to create listing");
          }
 
-         toast.success("Listing edited successfully!");
-         setCurrentStep(1);
+         toast.success("Portfolio edited successfully!");
          router.push("/marketplace/farm-development/portfolio");
       } catch (error) {
          console.error(error);
@@ -141,7 +151,7 @@ export default function EditPortfolioForm({ project }) {
 
    return (
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 bg-white p-6 rounded-lg shadow">
-         <h1 className="text-2xl font-bold mb-6">Create Farm Development Portfolio</h1>
+         <h1 className="text-2xl font-bold mb-6">Edit Farm Development Portfolio</h1>
 
          {/* STEP INDICATOR */}
          <div className="flex gap-2 mb-6 text-sm">
@@ -157,14 +167,14 @@ export default function EditPortfolioForm({ project }) {
             <section className="space-y-6">
                <div>
                   <Label htmlFor="title" className="flex items-center">
-                     Project Title <FaAsterisk className="w-[6px] h-[6px] ml-[2px]" />
+                     Project Title
                   </Label>
                   <Input id="title" autoComplete="on" {...register("title")} placeholder="e.g., Modern Poultry House Construction" />
                </div>
 
                <div>
                   <Label htmlFor="category" className="flex items-center">
-                     Category <FaAsterisk className="w-[6px] h-[6px] ml-[2px]" />
+                     Category
                   </Label>
                   <select id="category" {...register("category")} className="w-full border p-3">
                      <option value="">Select category</option>
@@ -185,7 +195,7 @@ export default function EditPortfolioForm({ project }) {
 
                <div>
                   <Label htmlFor="completion_date" className="flex items-center">
-                     Completion Date <FaAsterisk className="w-[6px] h-[6px] ml-[2px]" />
+                     Completion Date
                   </Label>
                   <Input id="completion_date" type="date" {...register("completion_date")} />
                </div>
@@ -197,7 +207,7 @@ export default function EditPortfolioForm({ project }) {
             <section className="space-y-6">
                <div>
                   <Label htmlFor="description" className="flex items-center">
-                     Description <FaAsterisk className="w-[6px] h-[6px] ml-[2px]" />
+                     Description
                   </Label>
                   <Textarea id="description" autoComplete="on" {...register("description")} rows={6} className="w-full border p-3" placeholder="Well detailed description of the project..." />
                </div>
@@ -238,47 +248,19 @@ export default function EditPortfolioForm({ project }) {
          {/* STEP 3 */}
          {currentStep === 3 && (
             <section className="space-y-6">
-               <div>
-                  <Label htmlFor="featured_image" className="flex items-center">
-                     Featured Image <FaAsterisk className="w-[6px] h-[6px] ml-[2px]" />
-                  </Label>
-                  <Input id="featured_image" type="file" accept="image/.png, .jpg, .jpeg, .webp" onChange={handleFeaturedImage} />
-                  {/* {register.featured_image?.name && (
-              <p className="text-sm flex items-center text-green-600 mt-1">
-                {" "}
-                <span>
-                  <Check className="w-4 h-4" />
-                </span>{" "}
-                {register.featured_image.name}
-              </p>
-            )}
-            {watch("featured_image") && (
-              <p className="text-sm flex items-center text-green-600 mt-1">
-                {" "}
-                <span>
-                  <Check className="w-4 h-4" />
-                </span>{" "}
-                {watch("featured_image").name}
-              </p>
-            )} */}
+               <div className="grid gap-5 md:grid-cols-2">
+                  <div className="rounded-xl border border-dashed border-green-300 bg-green-50/50 p-5 dark:border-green-900 dark:bg-green-950/10">
+                     <Label className="mb-1 block font-semibold">Featured image</Label>
+                     <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">Choose one image to represent this project.</p>
+                     <ImageUploadPreview id="featured_image" text="Choose featured image" handleChange={handleFeaturedImage} preview={featuredImagePreview ? [featuredImagePreview] : []} loading={loading} inputProps={{ accept: "image/png,image/jpeg,image/webp" }} />
+                  </div>
 
-                  {watch("gallery_images")?.map((g) => (
-                     <Image key={g} alt="image" src={g} width={100} height={100} />
-                  ))}
-               </div>
-
-               <div>
-                  <Label htmlFor="gallery_images">Gallery Images</Label>
-                  <Input accept="image/.png, .jpg, .jpeg, .webp" id="gallery_images" type="file" multiple onChange={handleGalleryImages} />
-                  {/* {...register.gallery_images.length > 0 && (
-              <p className="text-sm flex items-center text-green-600 mt-1">
-                <span>
-                  <Check className="w-4 h-4" />
-                </span>
-                {...register.gallery_images.length} file(s) selected
-              </p>
-            )} */}
-                  <p className="text-xs text-gray-500 mt-1">Upload multiple project images</p>
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-5 dark:border-white/15 dark:bg-white/5">
+                     <Label className="mb-1 block font-semibold">Gallery images</Label>
+                     <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">Select up to 5 images to show more of the project.</p>
+                     <ImageUploadPreview id="gallery_images" text="Choose gallery images" handleChange={handleGalleryImages} preview={galleryImagePreviews} loading={loading} inputProps={{ multiple: true, accept: "image/png,image/jpeg,image/webp" }} />
+                     <p className="mt-2 text-xs text-gray-500">{galleryImagePreviews.length} of 5 images selected · JPG, PNG or WEBP, up to 10 MB each</p>
+                  </div>
                </div>
             </section>
          )}

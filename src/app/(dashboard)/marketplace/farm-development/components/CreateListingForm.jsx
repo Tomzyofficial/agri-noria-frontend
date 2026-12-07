@@ -1,7 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
@@ -9,6 +8,8 @@ import { Label } from "@/components/ui/Label";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import SubmitButton from "@/components/dashboard/SubmitButton";
+import ImageUploadPreview from "@/components/dashboard/ImageUploadPreview";
+import { useRouter } from "next/navigation";
 
 const schemaValidation = z.object({
    title: z.string().min(1, { error: "Title is required." }),
@@ -33,11 +34,20 @@ export default function CreateListingForm() {
       max_budget: "",
       duration: "",
       featured_image: null,
-      gallery_images: [],
    });
 
+   const router = useRouter();
+
    const [currentStep, setCurrentStep] = useState(1);
+   const [preview, setPreview] = useState(null);
    const [loading, setLoading] = useState(false);
+
+   useEffect(
+      () => () => {
+         if (preview) URL.revokeObjectURL(preview);
+      },
+      [preview]
+   );
    const totalSteps = 4;
 
    const scopeOptions = ["Design & Planning", "Installation", "Consultation", "Construction", "Maintenance", "Training"];
@@ -62,8 +72,10 @@ export default function CreateListingForm() {
 
    // Handle single file input (featured image)
    const handleFeaturedImageChange = (e) => {
-      const file = e.target.files?.[0];
+      const file = e.target.files[0];
       console.log(file);
+      if (!file) return;
+      setPreview(URL.createObjectURL(file));
       setFormData((prev) => ({
          ...prev,
          featured_image: file || null,
@@ -146,8 +158,6 @@ export default function CreateListingForm() {
             submitData.append("featured_image", formData.featured_image);
          }
 
-         console.log("file", submitData.get("featured_image"));
-
          const response = await fetch("/api/proxy/farm-development/create-listing", {
             method: "POST",
             body: submitData,
@@ -160,6 +170,7 @@ export default function CreateListingForm() {
          }
 
          toast.success("Listing created successfully!");
+         router.push("/marketplace/farm-development/listings");
 
          // Reset form
          // // setFormData({
@@ -203,12 +214,12 @@ export default function CreateListingForm() {
             {currentStep === 1 && (
                <div className="space-y-4">
                   <div>
-                     <Label className="block font-medium">Service Title *</Label>
+                     <Label className="block font-medium">Service Title</Label>
                      <Input name="title" type="text" value={formData.title} onChange={handleChange} placeholder="e.g. Poultry Farm Construction Services" className="w-full border p-2 rounded" required />
                   </div>
 
                   <div>
-                     <Label className="block font-medium">Category *</Label>
+                     <Label className="block font-medium">Category</Label>
                      <select name="category" value={formData.category} onChange={handleChange} placeholder="e.g. Poultry Construction, Fish Farming..." className="w-full border p-2 rounded" required>
                         <option value="">Choose category</option>
                         <option value="farm-design-planning">Farm Design & Planning</option>
@@ -225,7 +236,7 @@ export default function CreateListingForm() {
                   </div>
 
                   <div>
-                     <Label className="block font-medium">Description *</Label>
+                     <Label className="block font-medium">Description</Label>
                      <Textarea name="description" rows={6} value={formData.description} onChange={handleChange} placeholder="Describe your service in detail..." className="w-full border p-2 rounded" required />
                   </div>
                </div>
@@ -235,12 +246,12 @@ export default function CreateListingForm() {
             {currentStep === 2 && (
                <div className="space-y-4">
                   <div>
-                     <Label className="block font-medium">Location *</Label>
+                     <Label className="block font-medium">Location</Label>
                      <Input name="location" type="text" value={formData.location} onChange={handleChange} placeholder="e.g. Lagos, Nigeria" className="w-full border p-2 rounded" required />
                   </div>
 
                   <div>
-                     <Label className="block font-medium">Service Scope</Label>
+                     <Label className="block font-medium">Service Scope (Optional)</Label>
 
                      <div className="grid grid-cols-2 gap-2 text-sm mt-2">
                         {scopeOptions.map((item) => (
@@ -258,7 +269,7 @@ export default function CreateListingForm() {
             {currentStep === 3 && (
                <div className="space-y-4">
                   <div>
-                     <Label className="block font-medium">Price Type *</Label>
+                     <Label className="block font-medium">Price Type</Label>
                      <select name="price_type" value={formData.price_type} onChange={handleChange} className="w-full border p-2 rounded" required>
                         <option value="">Select price type</option>
                         <option value="fixed">Fixed</option>
@@ -295,18 +306,10 @@ export default function CreateListingForm() {
             {/* currentStep 4: MEDIA */}
             {currentStep === 4 && (
                <div className="space-y-4">
-                  <div>
-                     <Label className="block font-medium">Featured Image *</Label>
-                     <Input type="file" accept="image/*" onChange={handleFeaturedImageChange} className="w-full border p-2 rounded" required />
-                     {formData.featured_image && (
-                        <p className="text-sm flex items-center text-green-600 mt-1">
-                           {" "}
-                           <span>
-                              <Check className="w-4 h-4" />
-                           </span>{" "}
-                           {formData.featured_image.name}
-                        </p>
-                     )}
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-5 dark:border-white/15 dark:bg-white/5">
+                     <Label className="mb-1 block font-semibold">Featured Image</Label>
+                     <p className="mb-4 text-sm text-gray-500 text-start dark:text-gray-400">Choose one image to represent this project</p>
+                     <ImageUploadPreview preview={preview} handleChange={handleFeaturedImageChange} loading={loading} text={preview ? "Change Image" : "Choose featured image"} />
                   </div>
                </div>
             )}

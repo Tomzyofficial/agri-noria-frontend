@@ -2,52 +2,24 @@
 import { useState } from "react";
 import QuoteModal from "./QuoteModal";
 import { ServiceCard } from "./ServiceCard";
-import { FaLongArrowAltLeft } from "react-icons/fa";
 import { FaLocationDot } from "react-icons/fa6";
 import { CiClock2 } from "react-icons/ci";
-import Link from "next/link";
-import { formatDate } from "@/utils/otherUtils";
 import { Button } from "@/components/ui/Button";
-import Image from "next/image";
+import { CgDanger } from "react-icons/cg";
+import { PortfolioCard } from "./PortfolioCard";
 
 export default function ProviderDetailClient({ provider }) {
    const [activeTab, setActiveTab] = useState("services");
    const [quoteOpen, setQuoteOpen] = useState(false);
    const [selectedService, setSelectedService] = useState(null);
-   console.log("selected", selectedService);
 
    const tabs = [
       { key: "services", label: `Services (${provider.services?.length || 0})` },
       { key: "portfolio", label: `Portfolio (${provider.portfolio?.length || 0})` },
    ];
 
-   const formatPrice = (min, max, unit, currency) => {
-      if (!min && !max) return "Request quote";
-      const fmt = (n) => new Intl.NumberFormat("en-NG", { style: "currency", currency: currency || "NGN", maximumFractionDigits: 0 }).format(n);
-      if (min && max) return `${fmt(min)} – ${fmt(max)} ${unit || ""}`;
-      if (min) return `From ${fmt(min)} ${unit || ""}`;
-      return `Up to ${fmt(max)} ${unit || ""}`;
-   };
-
    return (
       <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "48px 24px" }}>
-         {/* Back */}
-         <Link
-            href="/farm-development/services"
-            style={{
-               color: "#6A9B5F",
-               textDecoration: "none",
-               fontSize: "14px",
-               fontWeight: "500",
-               display: "inline-flex",
-               alignItems: "center",
-               gap: "6px",
-               marginBottom: "32px",
-            }}
-         >
-            <FaLongArrowAltLeft size="13" /> Back
-         </Link>
-
          {/* Provider header */}
          <div
             style={{
@@ -92,7 +64,7 @@ export default function ProviderDetailClient({ provider }) {
                   </div>
 
                   <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                     {provider.is_verified && (
+                     {provider.is_verified ? (
                         <span
                            style={{
                               background: "#EBF5EB",
@@ -106,11 +78,15 @@ export default function ProviderDetailClient({ provider }) {
                         >
                            ✓ Verified Provider
                         </span>
+                     ) : (
+                        <span className="flex items-center gap-1 bg-[#FAF5EC] text-[#8B5E3C] text-[13px] font-semibold px-4 py-1 rounded-full border border-[#E8DDD0]">
+                           <CgDanger className="text-[13px]" /> Not Verified
+                        </span>
                      )}
                   </div>
                </div>
 
-               <h1 style={{ fontFamily: "Playfair Display, serif", fontSize: "clamp(24px, 4vw, 36px)", color: "#2C1A0E", marginBottom: "6px" }}>{provider.business_name}</h1>
+               <h1 style={{ fontFamily: "Playfair Display, serif", fontSize: "clamp(24px, 4vw, 36px)", color: "#2C1A0E", marginBottom: "6px" }}>{provider.business_name ?? "No provider found"}</h1>
 
                {/* Meta */}
                <div style={{ display: "flex", gap: "20px", flexWrap: "wrap", marginBottom: "16px" }}>
@@ -186,7 +162,7 @@ export default function ProviderDetailClient({ provider }) {
          {activeTab === "services" && (
             <div>
                {provider.services?.length === 0 ? (
-                  <p style={{ color: "#8B5E3C", textAlign: "center", padding: "48px" }}>No services listed yet.</p>
+                  <p className="text-center text-[#8B5E3C] p-[48px]">No services listed yet.</p>
                ) : (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "16px" }}>
                      {provider.services?.map((s) => (
@@ -222,39 +198,17 @@ export default function ProviderDetailClient({ provider }) {
 
          {/* Portfolio tab */}
          {activeTab === "portfolio" && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <>
                {provider.portfolio?.length === 0 ? (
-                  <p style={{ color: "#8B5E3C", textAlign: "center", padding: "48px" }}>No portfolio projects listed yet.</p>
+                  <p className="text-center text-[#8B5E3C] p-[48px]">No portfolio items yet.</p>
                ) : (
-                  provider.portfolio?.map((project) => (
-                     <div key={project.id} className="bg-white rounded-lg border border-[#E8DDD0] p-7">
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "14px" }}>
-                           <div>
-                              <h3 style={{ fontFamily: "Playfair Display, serif", fontSize: "20px", color: "#2C1A0E", marginBottom: "4px" }}>{project.title}</h3>
-                              <p style={{ fontSize: "13px", color: "#8B5E3C" }}>
-                                 {project.location} · {formatDate(project.completion_date)}
-                              </p>
-                           </div>
-                        </div>
-
-                        {project.client_type && (
-                           <p style={{ fontSize: "13px", color: "#8B5E3C", marginBottom: "10px" }}>
-                              Client: <strong style={{ color: "#5C3D1E" }}>{project.client_type}</strong>
-                           </p>
-                        )}
-
-                        {project.project_duration && (
-                           <p style={{ fontSize: "13px", color: "#8B5E3C", marginBottom: "10px" }}>
-                              Project Duration: <strong style={{ color: "#5C3D1E" }}>{project.project_duration}</strong>
-                           </p>
-                        )}
-
-                        <p className="text-sm leading-6 text-[#5C3D1E] mb-4">{project.description}</p>
-                        <div className="flex flex-wrap gap-3 overflow-x-auto">{project.gallery_images?.length > 0 && project.gallery_images.map((image, index) => <Image key={index} width={300} height={300} src={image} alt={`Project image ${index + 1}`} className="w-40 h-40 object-cover rounded-lg mb-3" />)}</div>
-                     </div>
-                  ))
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-4">
+                     {provider.portfolio?.map((project) => (
+                        <PortfolioCard key={project.id} project={project} />
+                     ))}
+                  </div>
                )}
-            </div>
+            </>
          )}
 
          {quoteOpen && (

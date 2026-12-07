@@ -4,6 +4,7 @@ import EditPortfolioForm from "@/app/(dashboard)/marketplace/farm-development/co
 import axios from "axios";
 import { apiUrl } from "@/_lib/api";
 import { isAllowedMarketplaceRole } from "@/utils/roleHelper";
+import Breadcrumbs from "@/components/dashboard/BreadCrumbs";
 
 export default async function Page({ params }) {
    const session = await verifyVendorSession();
@@ -19,5 +20,15 @@ export default async function Page({ params }) {
       project = data.data;
    } catch {}
 
-   return <EditPortfolioForm project={project} />;
+   return (
+      <div>
+         <Breadcrumbs
+            breadcrumbs={[
+               { label: "Service Portfolio", href: "/marketplace/farm-development/portfolio" },
+               { label: "Edit Service Portfolio", href: `/marketplace/farm-development/portfolio/${id}/edit`, active: true },
+            ]}
+         />
+         <EditPortfolioForm project={project} />
+      </div>
+   );
 }

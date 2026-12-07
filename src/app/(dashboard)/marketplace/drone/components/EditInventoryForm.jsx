@@ -87,15 +87,12 @@ export default function EditInventoryForm({ inventory }) {
    return (
       <div className="min-h-screen bg-gray-50 rounded-md dark:bg-(--card-dark) p-6">
          <div className="max-w-5xl mx-auto">
-            <div className="mb-8">
-               <h1 className="text-3xl font-bold">Edit Drone Marketplace Listing</h1>
-               <p className="text-gray-500 mt-2">Update your drone listing details.</p>
-            </div>
-
             <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="rounded-xl shadow p-6 space-y-10">
-               <section>
-                  <h2 className="text-xl font-semibold mb-5">Drone Images</h2>
-                  <ImageUploadPreview handleChange={handleImageChange} preview={imagePreviews} loading={loading} inputProps={{ ...imageField, id: "image" }} />
+               <section className="rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-5 dark:border-white/15 dark:bg-white/5">
+                  <Label className="mb-1 block font-semibold">Gallery images</Label>
+                  <p className="mb-4 text-sm text-gray-500 text-start dark:text-gray-400">Select up to 5 images to show more of the product.</p>
+                  <ImageUploadPreview handleChange={handleImageChange} preview={imagePreviews} loading={loading} inputProps={{ ...imageField, id: "image", multiple: true }} text="Choose gallery images" />
+                  <p className="mt-2 text-xs text-gray-500 text-start">{imagePreviews.length} of 5 images selected · JPG, PNG or WEBP, up to 10 MB each</p>
                </section>
 
                <section>

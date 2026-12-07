@@ -1,193 +1,88 @@
 "use client";
 import { formatPrice } from "@/utils/formatPrice";
 import { formatLabel } from "@/utils/otherUtils";
-import { FaRegWindowMinimize } from "react-icons/fa";
 import Image from "next/image";
 import { oppositeFormatLabel } from "@/utils/otherUtils";
 import Link from "next/link";
-
-// export function ProviderCard({ provider }) {
-//   return (
-//     <Link href={`/farming/providers/${provider.slug}`} className="block group">
-//       <div
-//         style={{
-//           background: "#FFFFFF",
-//           borderRadius: "16px",
-//           overflow: "hidden",
-//           border: "1px solid #E8DDD0",
-//           transition: "all 0.3s ease",
-//           boxShadow: "0 2px 8px rgba(44,26,14,0.06)",
-//         }}
-//         onMouseEnter={(e) => {
-//           e.currentTarget.style.transform = "translateY(-4px)";
-//           e.currentTarget.style.boxShadow = "0 12px 32px rgba(44,26,14,0.14)";
-//         }}
-//         onMouseLeave={(e) => {
-//           e.currentTarget.style.transform = "translateY(0)";
-//           e.currentTarget.style.boxShadow = "0 2px 8px rgba(44,26,14,0.06)";
-//         }}
-//       >
-//         {/* Cover strip */}
-//         <div
-//           style={{
-//             height: "8px",
-//             //  background: provider.is_featured
-//             //    ? 'linear-gradient(90deg, #3D6B45, #C8873A)'
-//             //    : 'linear-gradient(90deg, #8B5E3C, #C8873A)',
-//           }}
-//         />
-
-//         <div style={{ padding: "24px" }}>
-//           {/* Header */}
-//           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
-//             <div
-//               style={{
-//                 width: "56px",
-//                 height: "56px",
-//                 borderRadius: "12px",
-//                 background: "linear-gradient(135deg, #3D6B45, #6A9B5F)",
-//                 display: "flex",
-//                 alignItems: "center",
-//                 justifyContent: "center",
-//                 color: "#FFF",
-//                 fontSize: "22px",
-//                 fontWeight: "700",
-//                 fontFamily: "Playfair Display, serif",
-//                 flexShrink: 0,
-//               }}
-//             >
-//               {provider.fname.charAt(0)}
-//             </div>
-//             <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end" }}>
-//               {/* {provider.is_verified && (
-//                 <span style={{
-//                   background: '#EBF5EB', color: '#3D6B45', fontSize: '11px', fontWeight: '600',
-//                   padding: '3px 8px', borderRadius: '99px', border: '1px solid #9DC07A'
-//                 }}>✓ Verified</span>
-//               )}
-//               {provider.is_featured && (
-//                 <span style={{
-//                   background: '#FDF3E3', color: '#C8873A', fontSize: '11px', fontWeight: '600',
-//                   padding: '3px 8px', borderRadius: '99px', border: '1px solid #E8A84C'
-//                 }}>★ Featured</span>
-//               )} */}
-//             </div>
-//           </div>
-
-//           <h3 style={{ fontFamily: "Playfair Display, serif", fontSize: "17px", fontWeight: "700", color: "#2C1A0E", marginBottom: "4px" }}>{provider.business_name || provider.fname}</h3>
-//           <p style={{ color: "#8B5E3C", fontSize: "13px", marginBottom: "10px" }}>📍 {provider.address}</p>
-//           {/* <p style={{ color: "#5C3D1E", fontSize: "13px", lineHeight: "1.5", marginBottom: "16px" }}>{provider.hot}</p> */}
-
-//           {/* Stats */}
-//           <div
-//             style={{
-//               display: "grid",
-//               gridTemplateColumns: "repeat(3, 1fr)",
-//               gap: "8px",
-//               background: "#FAF5EC",
-//               borderRadius: "10px",
-//               padding: "12px",
-//               marginBottom: "14px",
-//             }}
-//           >
-//             {[
-//               { label: "Services", value: provider.service_count || 0 },
-//               { label: "Projects", value: provider.portfolio_count || 0 },
-//               { label: "Certs", value: provider.cert_count || 0 },
-//             ].map((stat) => (
-//               <div key={stat.label} style={{ textAlign: "center" }}>
-//                 <div style={{ fontFamily: "Playfair Display, serif", fontSize: "20px", fontWeight: "700", color: "#2C1A0E" }}>{stat.value}</div>
-//                 <div style={{ fontSize: "11px", color: "#8B5E3C" }}>{stat.label}</div>
-//               </div>
-//             ))}
-//           </div>
-
-//           {/* Rating & response */}
-//           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-//             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-//               <span style={{ color: "#E8A84C", fontSize: "14px" }}>{"★".repeat(Math.round(provider.rating || 0))}</span>
-//               <span style={{ fontSize: "13px", fontWeight: "600", color: "#2C1A0E" }}>{Number(provider.rating || 0).toFixed(1)}</span>
-//               <span style={{ fontSize: "12px", color: "#8B5E3C" }}>({provider.review_count})</span>
-//             </div>
-//             <span style={{ fontSize: "12px", color: "#6A9B5F", fontWeight: "500" }}>{provider.response_time}</span>
-//           </div>
-//         </div>
-//       </div>
-//     </Link>
-//   );
-// }
+import { ArrowUpRight } from "lucide-react";
 
 export function ServiceCard({ service, showProvider = true }) {
+   const minPrice = service.min_budget ? formatPrice(service.min_budget, service.country_code, service.currency) : null;
+   const maxPrice = service.max_budget ? formatPrice(service.max_budget, service.country_code, service.currency) : null;
+   const description = service.description?.trim();
+
    return (
-      <div className="border border-gray-200 rounded-lg p-6 transition-shadow hover:shadow-md bg-white">
-         <div style={{ display: "flex", gap: "12px", alignItems: "flex-start", marginBottom: "12px" }}>
-            <div className="w-20 h-20 rounded-lg bg-gradient-to-r from-[#F2D078] to-[#C8873A] flex items-center shrink-0">
-               <Image src={service.featured_image} alt={service.title} width={40} height={40} className="rounded-md w-full h-full object-cover" />
-            </div>
-            <div style={{ flex: 1 }}>
-               <span
-                  style={{
-                     display: "inline-block",
-                     fontSize: "11px",
-                     fontWeight: "600",
-                     color: "#3D6B45",
-                     background: "#EBF5EB",
-                     padding: "2px 8px",
-                     borderRadius: "99px",
-                     marginBottom: "4px",
-                  }}
-               >
-                  {formatLabel(service.category)}
-               </span>
-               <h4 style={{ fontFamily: "Playfair Display, serif", fontSize: "15px", fontWeight: "700", color: "#2C1A0E", lineHeight: "1.3" }}>{formatLabel(service.title)}</h4>
-            </div>
-         </div>
-
-         <p style={{ fontSize: "13px", color: "#5C3D1E", lineHeight: "1.6", marginBottom: "14px" }}>{service.description.substring(0, 160)}...</p>
-
-         {/* Details */}
-         {/* <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
-        {service.min_budget && <span style={{ fontSize: "12px", color: "#8B5E3C", background: "#FAF5EC", padding: "3px 10px", borderRadius: "99px" }}>{service.min_budget}+ NGN</span>}
-        {service.max_budget && <span style={{ fontSize: "12px", color: "#8B5E3C", background: "#FAF5EC", padding: "3px 10px", borderRadius: "99px" }}>~{service.max_budget} </span>}
-      </div> */}
-
-         <div style={{ borderTop: "1px solid #F0E8DC", paddingTop: "12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div>
-               <div className="text-sm font-semibold text-gray-400 flex gap-1">
-                  {service.min_budget && formatPrice(service.min_budget, service.country_code, service.currency)}
-                  {service.min_budget && service.max_budget && <FaRegWindowMinimize size="10" />}
-                  {service.max_budget && formatPrice(service.max_budget, service.country_code, service.currency)}
-                  <p className="text-[#2C1A0E] font-semibold text-[13px]">{formatLabel(service.price_type)}</p>
+      <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-stone-200/80 bg-white shadow-[0_8px_30px_rgba(44,26,14,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-[#B8CDA5] hover:shadow-[0_16px_36px_rgba(44,26,14,0.10)]">
+         <div className="relative aspect-[16/10] overflow-hidden bg-[#E8EFE4]">
+            {service.featured_image ? (
+               <Image
+                  src={service.featured_image}
+                  alt={service.title || "Farm service"}
+                  fill
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                  className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+               />
+            ) : (
+               <div className="absolute inset-0 grid place-items-center bg-gradient-to-br from-[#F4F0E6] to-[#DDE8D5]">
+                  <span className="text-4xl" aria-hidden="true">
+                     🌱
+                  </span>
                </div>
-               {showProvider && <div style={{ fontSize: "12px", color: "#8B5E3C" }}>By {service.business_name || service.fname}</div>}
-            </div>
-            {showProvider && (
-               <Link
-                  href={`/farm-development/provider/${oppositeFormatLabel(service.business_name)}`}
-                  style={{
-                     fontSize: "12px",
-                     fontWeight: "600",
-                     color: "#3D6B45",
-                     textDecoration: "none",
-                     padding: "6px 14px",
-                     border: "1px solid #9DC07A",
-                     borderRadius: "8px",
-                     transition: "all 0.2s",
-                  }}
-                  onMouseEnter={(e) => {
-                     e.currentTarget.style.background = "#3D6B45";
-                     e.currentTarget.style.color = "#fff";
-                  }}
-                  onMouseLeave={(e) => {
-                     e.currentTarget.style.background = "transparent";
-                     e.currentTarget.style.color = "#3D6B45";
-                  }}
-               >
-                  View Provider
-               </Link>
             )}
+            <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 to-transparent" />
+            <span className="absolute left-4 top-4 rounded-full border border-white/60 bg-white/95 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#3D6B45] shadow-sm backdrop-blur">
+               {formatLabel(service.category)}
+            </span>
          </div>
-      </div>
+
+         <div className="flex flex-1 flex-col p-5">
+            <h4 className="line-clamp-2 min-h-12 text-[18px] font-bold leading-[1.35] text-[#2C1A0E]">
+               {formatLabel(service.title)}
+            </h4>
+
+            <p className="mt-2 line-clamp-3 min-h-[60px] text-[13px] leading-[1.65] text-[#755E49]">
+               {description || "More details are available from the provider."}
+            </p>
+
+            <div className="mt-5 border-t border-[#EEE8DE] pt-4">
+               <div className="mb-4">
+                  {(minPrice || maxPrice) ? (
+                     <div className="flex flex-wrap items-baseline gap-x-1.5">
+                        {minPrice && <span className="text-[17px] font-bold text-[#2C1A0E]">{minPrice}</span>}
+                        {minPrice && maxPrice && <span className="text-xs text-stone-400">—</span>}
+                        {maxPrice && <span className="text-[17px] font-bold text-[#2C1A0E]">{maxPrice}</span>}
+                        {service.price_type && (
+                           <span className="ml-1 text-xs font-medium text-[#8B5E3C]">
+                              {formatLabel(service.price_type)}
+                           </span>
+                        )}
+                     </div>
+                  ) : (
+                     <span className="text-[13px] font-semibold text-[#8B5E3C]">Rate on request</span>
+                  )}
+               </div>
+
+               {showProvider && (
+                  <div className="flex items-center justify-between gap-3">
+                     <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-stone-400">Provider</p>
+                        <p className="truncate text-[13px] font-semibold text-[#4F3A2A]">
+                           {service.business_name || service.fname || "Verified provider"}
+                        </p>
+                     </div>
+                     <Link
+                        href={`/farm-development/provider/${oppositeFormatLabel(service.business_name || service.fname)}`}
+                        aria-label={`View ${service.business_name || service.fname || "provider"} profile`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#B6CAA4] px-3.5 py-2 text-[12px] font-bold text-[#3D6B45] transition-colors hover:border-[#3D6B45] hover:bg-[#3D6B45] hover:text-white"
+                     >
+                        View
+                        <ArrowUpRight size={14} strokeWidth={2.25} />
+                     </Link>
+                  </div>
+               )}
+            </div>
+         </div>
+      </article>
    );
 }
 

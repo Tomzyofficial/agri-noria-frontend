@@ -13,6 +13,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 import Breadcrumbs from "@/components/dashboard/BreadCrumbs";
 import ImageUploadPreview from "@/components/dashboard/ImageUploadPreview";
+import { useRouter } from "next/navigation";
 
 export default function AddDroneListingPage() {
    const {
@@ -34,6 +35,7 @@ export default function AddDroneListingPage() {
 
    const showSaleFields = listingType === "sale" || listingType === "both";
    const showRentFields = listingType === "rent" || listingType === "both";
+   const router = useRouter();
 
    useEffect(() => {
       if (!showSaleFields) {
@@ -95,6 +97,7 @@ export default function AddDroneListingPage() {
          toast.success("Listing created successfully");
          reset();
          clearImagePreviews();
+         router.push("/marketplace/drone/inventory");
       } catch (error) {
          console.error(error);
          toast.error("Failed to create listing. Please try again later.");
@@ -119,7 +122,12 @@ export default function AddDroneListingPage() {
          <div className="max-w-5xl my-10 mx-auto bg-gray-50 dark:bg-(--card-dark) rounded-md">
             <form noValidate onSubmit={handleSubmit(onSubmit)} onReset={clearImagePreviews} className="rounded-xl shadow p-6 space-y-10">
                <section>
-                  <ImageUploadPreview handleChange={handleImageChange} preview={imagePreviews} loading={loading} inputProps={{ ...imageField, id: "image" }} />
+                  <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-5 dark:border-white/15 dark:bg-white/5">
+                     <Label className="mb-1 block font-semibold">Gallery images</Label>
+                     <p className="mb-4 text-sm text-gray-500 text-start dark:text-gray-400">Select up to 5 images to show more of the product.</p>
+                     <ImageUploadPreview handleChange={handleImageChange} preview={imagePreviews} loading={loading} inputProps={{ ...imageField, id: "image", multiple: true }} text="Choose gallery images" />
+                     <p className="mt-2 text-xs text-gray-500 text-start">{imagePreviews.length} of 5 images selected · JPG, PNG or WEBP, up to 10 MB each</p>
+                  </div>
                   {errors.image && <p className="text-sm text-red-500 mt-1">{errors.image.message}</p>}
                </section>
 
