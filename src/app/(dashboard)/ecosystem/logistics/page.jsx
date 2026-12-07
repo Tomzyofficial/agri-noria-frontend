@@ -467,8 +467,8 @@ export default function LogisticsDashboard() {
       <div className="bg-white/90 dark:bg-gray-900/90 rounded-3xl border border-gray-200/80 dark:border-gray-800 shadow-sm overflow-hidden backdrop-blur-sm">
         {/* Header with Search and Filter Tabs */}
         <div className="p-6 md:p-8 border-b border-gray-100 dark:border-gray-800 space-y-5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <div className="shrink-0">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                 <h2 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
@@ -481,11 +481,11 @@ export default function LogisticsDashboard() {
             </div>
 
             {/* Status Filter Pills */}
-            <div className="flex items-center gap-1.5 p-1 bg-gray-100/80 dark:bg-gray-800/80 rounded-2xl border border-gray-200/50 dark:border-gray-700/50 self-start md:self-auto flex-wrap">
+            <div className="flex items-center gap-1.5 p-1 bg-gray-100/80 dark:bg-gray-800/80 rounded-2xl border border-gray-200/50 dark:border-gray-700/50 self-start xl:self-auto flex-wrap">
               <button
                 type="button"
                 onClick={() => setTicketFilter("all")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   ticketFilter === "all"
                     ? "bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-xs"
                     : "text-gray-500 hover:text-gray-900 dark:hover:text-white"
@@ -496,7 +496,7 @@ export default function LogisticsDashboard() {
               <button
                 type="button"
                 onClick={() => setTicketFilter("in_transit")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                   ticketFilter === "in_transit"
                     ? "bg-blue-600 text-white shadow-xs"
                     : "text-gray-500 hover:text-blue-600 dark:hover:text-blue-400"
@@ -508,7 +508,7 @@ export default function LogisticsDashboard() {
               <button
                 type="button"
                 onClick={() => setTicketFilter("pending")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                   ticketFilter === "pending"
                     ? "bg-amber-500 text-white shadow-xs"
                     : "text-gray-500 hover:text-amber-600 dark:hover:text-amber-400"
@@ -520,7 +520,7 @@ export default function LogisticsDashboard() {
               <button
                 type="button"
                 onClick={() => setTicketFilter("awaiting_confirmation")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                   ticketFilter === "awaiting_confirmation"
                     ? "bg-indigo-600 text-white shadow-xs"
                     : "text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400"
@@ -532,7 +532,7 @@ export default function LogisticsDashboard() {
               <button
                 type="button"
                 onClick={() => setTicketFilter("delivered")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                   ticketFilter === "delivered"
                     ? "bg-emerald-600 text-white shadow-xs"
                     : "text-gray-500 hover:text-emerald-600 dark:hover:text-emerald-400"
@@ -607,250 +607,280 @@ export default function LogisticsDashboard() {
               return (
                 <div
                   key={ticket.ticket_id}
-                  className="p-6 md:p-7 flex flex-col xl:flex-row xl:items-center justify-between gap-6 hover:bg-gray-50/60 dark:hover:bg-gray-800/40 transition-colors group"
+                  className="p-5 md:p-6 flex flex-col gap-4 hover:bg-gray-50/60 dark:hover:bg-gray-800/40 transition-colors group"
                 >
-                  {/* Left: Identification & Entity */}
-                  <div className="space-y-2 min-w-[260px]">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono font-black text-base text-gray-900 dark:text-white">
-                        {ticket.ticket_number}
-                      </span>
-                      <span
-                        className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                          isPending
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
-                            : isInTransit
-                            ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
-                            : isAwaitingConfirmation
-                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60"
-                            : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
-                        }`}
-                      >
-                        {ticket.status?.replace(/_/g, " ")}
-                      </span>
-                      <span
-                        className={`text-[10px] px-2 py-0.5 rounded-md font-bold uppercase border ${
-                          isBuyerOrder
-                            ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border-indigo-500/20"
-                            : "bg-teal-500/10 text-teal-600 dark:text-teal-300 border-teal-500/20"
-                        }`}
-                      >
-                        {isBuyerOrder ? "Sales Delivery" : "Harvest Intake"}
-                      </span>
-                      {ticket.cluster_name && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-                          {ticket.cluster_name}
+                  {/* Top Row: Identification & Direct Contact + Action Controls */}
+                  <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                    {/* Left: Identification & Entity */}
+                    <div className="space-y-2 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-black text-base text-gray-900 dark:text-white">
+                          {ticket.ticket_number}
                         </span>
-                      )}
-                      {ticket.farm_id && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          {ticket.farm_id}
+                        <span
+                          className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap ${
+                            isPending
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60"
+                              : isInTransit
+                              ? "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
+                              : isAwaitingConfirmation
+                              ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60"
+                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60"
+                          }`}
+                        >
+                          {ticket.status?.replace(/_/g, " ")}
                         </span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-md font-bold uppercase border whitespace-nowrap ${
+                            isBuyerOrder
+                              ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border-indigo-500/20"
+                              : "bg-teal-500/10 text-teal-600 dark:text-teal-300 border-teal-500/20"
+                          }`}
+                        >
+                          {isBuyerOrder ? "Sales Delivery" : "Harvest Intake"}
+                        </span>
+                        {ticket.cluster_name && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-md font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                            {ticket.cluster_name}
+                          </span>
+                        )}
+                        {ticket.farm_id && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                            {ticket.farm_id}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                        <span className="font-bold text-gray-900 dark:text-white">
+                          {ticket.entity_name || (isBuyerOrder ? "Ecosystem Buyer" : "Farmer")}
+                        </span>
+                        <span>•</span>
+                        <span className="capitalize">
+                          {ticket.entity_role?.replace(/_/g, " ") || (isBuyerOrder ? "Buyer / Off-Taker" : "Farmer")}
+                        </span>
+                      </div>
+
+                      {/* Quick Direct Contact Buttons */}
+                      {(ticket.entity_phone || ticket.entity_email) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          {ticket.entity_phone && (
+                            <>
+                              <a
+                                href={`tel:${ticket.entity_phone}`}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] transition shadow-xs"
+                                title="Call Requester"
+                              >
+                                <Phone size={11} className="text-emerald-600 shrink-0" />
+                                <span>{ticket.entity_phone}</span>
+                              </a>
+                              <a
+                                href={formatWhatsAppUrl(ticket.entity_phone, ticket)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-green-500/10 hover:bg-green-500/20 text-green-600 dark:text-green-400 font-bold text-[11px] transition shadow-xs"
+                                title="Chat on WhatsApp"
+                              >
+                                <MessageSquare size={11} className="shrink-0" />
+                                <span>WhatsApp</span>
+                              </a>
+                            </>
+                          )}
+                          {ticket.entity_email && (
+                            <a
+                              href={`mailto:${ticket.entity_email}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-bold text-[11px] transition shadow-xs"
+                              title="Email Requester"
+                            >
+                              <Mail size={11} className="shrink-0" />
+                              <span>{ticket.entity_email}</span>
+                            </a>
+                          )}
+                        </div>
                       )}
-                    </div>
-                    <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                      <span className="font-bold text-gray-900 dark:text-white">
-                        {ticket.entity_name || (isBuyerOrder ? "Ecosystem Buyer" : "Farmer")}
-                      </span>
-                      <span>•</span>
-                      <span className="capitalize">
-                        {ticket.entity_role?.replace(/_/g, " ") || (isBuyerOrder ? "Buyer / Off-Taker" : "Farmer")}
-                      </span>
                     </div>
 
-                    {/* Quick Direct Contact Buttons */}
-                    {ticket.entity_phone && (
-                      <div className="flex items-center gap-2 pt-1">
-                        <a
-                          href={`tel:${ticket.entity_phone}`}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-[11px] transition shadow-xs"
-                          title="Call Requester"
+                    {/* Right: POD Status + Action Buttons */}
+                    <div className="flex flex-wrap items-center gap-3 shrink-0 self-start lg:self-center">
+                      {ticket.delivery_proof_url ? (
+                        <div className="flex items-center gap-2.5 pr-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewingMedia({
+                                url: ticket.delivery_proof_url,
+                                lat: ticket.delivery_latitude,
+                                lng: ticket.delivery_longitude,
+                                notes: ticket.delivery_notes,
+                                delivered_at: ticket.delivered_at
+                              })
+                            }
+                            className="relative group/thumb w-11 h-11 rounded-xl overflow-hidden border border-emerald-300 dark:border-emerald-800 shadow-xs shrink-0"
+                          >
+                            <img
+                              src={ticket.delivery_proof_url}
+                              alt="POD"
+                              className="w-full h-full object-cover group-hover/thumb:scale-110 transition duration-300"
+                            />
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center transition">
+                              <Eye className="w-4 h-4 text-white" />
+                            </div>
+                          </button>
+                          <div className="space-y-0.5 text-left">
+                            {ticket.delivery_latitude && ticket.delivery_longitude ? (
+                              <a
+                                href={`https://www.google.com/maps?q=${ticket.delivery_latitude},${ticket.delivery_longitude}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-xs text-emerald-600 dark:text-emerald-400 font-mono hover:underline flex items-center gap-1 font-bold"
+                              >
+                                <MapPin className="w-3 h-3 text-emerald-500" />
+                                {Number(ticket.delivery_latitude).toFixed(3)}, {Number(ticket.delivery_longitude).toFixed(3)}
+                              </a>
+                            ) : (
+                              <span className="text-xs text-gray-500 font-medium">POD Photo</span>
+                            )}
+                            <span className="text-[10px] text-gray-400 dark:text-gray-500 block font-medium">
+                              Audited Delivery Proof
+                            </span>
+                          </div>
+                        </div>
+                      ) : isInTransit ? (
+                        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 text-xs font-semibold whitespace-nowrap">
+                          <Navigation size={13} className="text-blue-500 animate-pulse" />
+                          <span>Awaiting Offload POD</span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-400 italic whitespace-nowrap">Pre-Dispatch Phase</span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTicketModal(ticket)}
+                        className="px-3.5 py-2.5 rounded-2xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+                        title="View Full Waybill & Dispatch Brief"
+                      >
+                        <FileText size={13} />
+                        <span>Details</span>
+                      </button>
+
+                      {isPending && (
+                        <button
+                          type="button"
+                          onClick={() => acceptTicket(ticket.ticket_id)}
+                          disabled={acceptingTicketId === ticket.ticket_id}
+                          className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-xs shadow-md shadow-purple-500/20 hover:from-purple-500 hover:to-indigo-500 active:scale-95 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap"
                         >
-                          <Phone size={11} className="text-emerald-600 shrink-0" />
-                          <span>{ticket.entity_phone}</span>
-                        </a>
-                        <a
-                          href={formatWhatsAppUrl(ticket.entity_phone, ticket)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-green-500/10 hover:bg-green-500/20 text-green-600 dark:text-green-400 font-bold text-[11px] transition shadow-xs"
-                          title="Chat on WhatsApp"
+                          {acceptingTicketId === ticket.ticket_id ? (
+                            <>
+                              <FaSpinner className="animate-spin text-sm" />
+                              <span>Dispatching...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Truck size={14} />
+                              <span>Accept & Dispatch</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                      {isInTransit && (
+                        <button
+                          type="button"
+                          onClick={() => openDeliveryModal(ticket)}
+                          className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs shadow-md shadow-emerald-500/20 hover:from-emerald-500 hover:to-teal-500 active:scale-95 transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
                         >
-                          <MessageSquare size={11} className="shrink-0" />
-                          <span>WhatsApp</span>
-                        </a>
-                      </div>
-                    )}
+                          <Camera size={14} />
+                          Mark Delivered & POD
+                        </button>
+                      )}
+                      {isAwaitingStorage && (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 px-3.5 py-2 rounded-2xl shadow-xs whitespace-nowrap">
+                          <Clock size={14} className="text-amber-600 dark:text-amber-400" />
+                          Awaiting Storage Receipt
+                        </span>
+                      )}
+                      {isAwaitingBuyer && (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 px-3.5 py-2 rounded-2xl shadow-xs whitespace-nowrap">
+                          <Clock size={14} className="text-indigo-600 dark:text-indigo-400" />
+                          Awaiting Buyer Confirmation
+                        </span>
+                      )}
+                      {isDelivered && (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 px-3.5 py-2 rounded-2xl shadow-xs whitespace-nowrap">
+                          <CheckCircle size={14} className="text-emerald-600 dark:text-emerald-400" />
+                          {ticket.payout_released ? "Delivered • Payout Released" : "Delivered"}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Middle: Cargo, Assigned Fleet & Route */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 text-xs">
+                  {/* Bottom Row: Spacious 3-Column Cargo, Fleet & Corridor Strip */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
                     {/* Cargo Specs */}
-                    <div className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 flex flex-col justify-between">
-                      <div className="flex items-center justify-between">
-                        <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Cargo & Batch</p>
-                        <span className="text-[10px] font-mono text-gray-400">{ticket.batch_number || "BATCH"}</span>
-                      </div>
-                      <div className="flex items-baseline justify-between mt-1">
-                        <span className="font-black text-gray-900 dark:text-white text-sm">
-                          {ticket.crop}
-                        </span>
-                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
-                          {ticket.quantity_mt} <span className="text-[10px] font-bold text-gray-400">MT</span>
+                    <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 flex flex-col justify-between gap-2 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Cargo &amp; Batch</p>
+                        <span className="text-[10px] font-mono text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-900 px-2 py-0.5 rounded-md border border-gray-200/80 dark:border-gray-700 shrink-0">
+                          {ticket.batch_number || "BATCH"}
                         </span>
                       </div>
-                      <p className="text-[10px] text-gray-400 mt-0.5">~{Math.round(parseFloat(ticket.quantity_mt || 0) * 20)} Bags</p>
+                      <p className="font-black text-gray-900 dark:text-white text-sm leading-snug break-words">
+                        {ticket.crop}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-200/60 dark:border-gray-700/60">
+                        <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                          ~{Math.round(parseFloat(ticket.quantity_mt || 0) * 20)} Bags
+                        </span>
+                        <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                          {Number(ticket.quantity_mt || 0).toFixed(2)}{" "}
+                          <span className="text-[10px] font-bold text-gray-400">MT</span>
+                        </span>
+                      </div>
                     </div>
 
                     {/* Assigned Haulage Fleet & Fee */}
-                    <div className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 flex flex-col justify-between">
-                      <div className="flex items-center justify-between">
+                    <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 flex flex-col justify-between gap-2 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
                         <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Assigned Fleet</p>
-                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                        <span className="text-xs font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                           ₦{Number(ticket.logistics_fee || 0).toLocaleString()}
                         </span>
                       </div>
-                      <div className="font-bold text-gray-800 dark:text-gray-200 text-xs mt-1 truncate flex items-center gap-1.5">
-                        <Truck size={13} className="text-emerald-600 shrink-0" />
-                        <span className="truncate">{ticket.vehicle_title || "Commercial Haulage Truck"}</span>
+                      <div className="font-bold text-gray-800 dark:text-gray-200 text-sm flex items-start gap-2 leading-snug">
+                        <Truck size={15} className="text-emerald-600 shrink-0 mt-0.5" />
+                        <span className="break-words">{ticket.vehicle_title || "Commercial Haulage Truck"}</span>
                       </div>
-                      <p className="text-[10px] text-gray-400 mt-0.5">Haulage Fee Reserved</p>
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-200/60 dark:border-gray-700/60">
+                        {ticket.payout_released ? "Haulage Payout Released" : "Haulage Fee Reserved in Escrow"}
+                      </p>
                     </div>
 
                     {/* Transit Corridor */}
-                    <div className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 space-y-1">
-                      <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Transit Corridor</p>
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-700 dark:text-gray-300 truncate">
-                          <MapPin size={11} className="text-amber-500 shrink-0" />
-                          <span className="truncate">
-                            Pickup: {ticket.pickup_location || ticket.origin || (isBuyerOrder ? "Aggregator / Warehouse" : "Farm Hub")}
+                    <div className="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 flex flex-col justify-between gap-2 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Transit Corridor</p>
+                        {ticket.estimated_distance_km && (
+                          <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400">
+                            ~{ticket.estimated_distance_km} km
+                          </span>
+                        )}
+                      </div>
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex items-start gap-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300" title={ticket.pickup_location || ticket.origin}>
+                          <MapPin size={13} className="text-amber-500 shrink-0 mt-0.5" />
+                          <span className="line-clamp-2 break-words">
+                            Pickup: {ticket.pickup_location || ticket.origin || (isBuyerOrder ? "Central Ecosystem Warehouse" : "Farm Hub")}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
-                          <Building2 size={11} className="shrink-0 text-emerald-600" />
-                          <span className="truncate">
+                        <div className="flex items-start gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400" title={ticket.destination || ticket.order_delivery_address}>
+                          <Building2 size={13} className="shrink-0 text-emerald-600 mt-0.5" />
+                          <span className="line-clamp-2 break-words">
                             Drop: {ticket.destination || ticket.order_delivery_address || (isBuyerOrder ? "Buyer Location" : "Storage Warehouse")}
                           </span>
                         </div>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Geospatial / POD Evidence */}
-                  <div className="shrink-0 min-w-[140px]">
-                    {ticket.delivery_proof_url ? (
-                      <div className="flex items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setViewingMedia({
-                              url: ticket.delivery_proof_url,
-                              lat: ticket.delivery_latitude,
-                              lng: ticket.delivery_longitude,
-                              notes: ticket.delivery_notes,
-                              delivered_at: ticket.delivered_at
-                            })
-                          }
-                          className="relative group/thumb w-12 h-12 rounded-2xl overflow-hidden border border-emerald-300 dark:border-emerald-800 shadow-xs shrink-0"
-                        >
-                          <img
-                            src={ticket.delivery_proof_url}
-                            alt="POD"
-                            className="w-full h-full object-cover group-hover/thumb:scale-110 transition duration-300"
-                          />
-                          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center transition">
-                            <Eye className="w-4 h-4 text-white" />
-                          </div>
-                        </button>
-                        <div className="space-y-0.5 text-left">
-                          {ticket.delivery_latitude && ticket.delivery_longitude ? (
-                            <a
-                              href={`https://www.google.com/maps?q=${ticket.delivery_latitude},${ticket.delivery_longitude}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-xs text-emerald-600 dark:text-emerald-400 font-mono hover:underline flex items-center gap-1 font-bold"
-                            >
-                              <MapPin className="w-3 h-3 text-emerald-500" />
-                              {Number(ticket.delivery_latitude).toFixed(3)}, {Number(ticket.delivery_longitude).toFixed(3)}
-                            </a>
-                          ) : (
-                            <span className="text-xs text-gray-400 font-medium">POD Photo</span>
-                          )}
-                          <span className="text-[10px] text-gray-400 dark:text-gray-500 block font-medium">
-                            Audited Delivery Proof
-                          </span>
-                        </div>
-                      </div>
-                    ) : isInTransit ? (
-                      <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 text-xs font-semibold">
-                        <Navigation size={13} className="text-blue-500 animate-pulse" />
-                        <span>Awaiting Offload POD</span>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-gray-400 italic">Pre-Dispatch Phase</span>
-                    )}
-                  </div>
-
-                  {/* Action Buttons */}
-                  <div className="flex items-center gap-2 shrink-0 self-end xl:self-auto">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedTicketModal(ticket)}
-                      className="px-3.5 py-2.5 rounded-2xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-                      title="View Full Waybill & Dispatch Brief"
-                    >
-                      <FileText size={13} />
-                      <span>Details</span>
-                    </button>
-                    {isPending && (
-                      <button
-                        type="button"
-                        onClick={() => acceptTicket(ticket.ticket_id)}
-                        disabled={acceptingTicketId === ticket.ticket_id}
-                        className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-xs shadow-md shadow-purple-500/20 hover:from-purple-500 hover:to-indigo-500 active:scale-95 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                      >
-                        {acceptingTicketId === ticket.ticket_id ? (
-                          <>
-                            <FaSpinner className="animate-spin text-sm" />
-                            <span>Dispatching...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Truck size={14} />
-                            <span>Accept & Dispatch</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                    {isInTransit && (
-                      <button
-                        type="button"
-                        onClick={() => openDeliveryModal(ticket)}
-                        className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs shadow-md shadow-emerald-500/20 hover:from-emerald-500 hover:to-teal-500 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
-                      >
-                        <Camera size={14} />
-                        Mark Delivered & POD
-                      </button>
-                    )}
-                    {isAwaitingStorage && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 px-3.5 py-2 rounded-2xl shadow-xs">
-                        <Clock size={14} className="text-amber-600 dark:text-amber-400" />
-                        Awaiting Storage Receipt
-                      </span>
-                    )}
-                    {isAwaitingBuyer && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800/80 px-3.5 py-2 rounded-2xl shadow-xs">
-                        <Clock size={14} className="text-indigo-600 dark:text-indigo-400" />
-                        Awaiting Buyer Confirmation
-                      </span>
-                    )}
-                    {isDelivered && (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 px-3.5 py-2 rounded-2xl shadow-xs">
-                        <CheckCircle size={14} className="text-emerald-600 dark:text-emerald-400" />
-                        {ticket.payout_released ? "Delivered • Payout Released" : "Delivered"}
-                      </span>
-                    )}
                   </div>
                 </div>
               );

@@ -18,7 +18,7 @@ import {
   FaUser,
   FaBoxes,
 } from "react-icons/fa";
-import { Clock, CheckCircle2, AlertCircle, RefreshCw, Pencil, Check, X, Landmark, Truck, ShieldCheck, MapPin, Loader2, Phone } from "lucide-react";
+import { Clock, CheckCircle2, AlertCircle, RefreshCw, Pencil, Check, X, Landmark, Truck, ShieldCheck, MapPin, Loader2, Phone, Mail } from "lucide-react";
 import { toast } from "react-toastify";
 import { Button } from "@/components/ui/Button";
 
@@ -786,16 +786,15 @@ export default function SalesDistributionDashboard() {
                     </div>
                   </div>
 
-                  {/* Card Controls Footer: Ecosystem Logistics Assign & Status Update */}
-                  <div className="pt-3 border-t border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    {/* Ecosystem Logistics & Vehicle Assignment */}
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
-                        Logistics Partner:
-                      </span>
-                      {order.distributor_id ? (
-                        <>
-                          <span className="text-xs font-bold text-blue-400 bg-blue-500/10 px-3 py-1.5 rounded-xl border border-blue-500/20 flex items-center gap-1.5">
+                  {/* Assigned Logistics Contact & Dispatch Info */}
+                  {order.distributor_id && (
+                    <div className="p-3.5 rounded-2xl bg-slate-800/45 border border-slate-800/80 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                            Assigned Logistics:
+                          </span>
+                          <span className="font-bold text-blue-300 flex items-center gap-1.5">
                             <Truck className="w-3.5 h-3.5" />
                             <span>
                               {order.logistics_partner_name ||
@@ -806,20 +805,77 @@ export default function SalesDistributionDashboard() {
                                 "Assigned Carrier"}
                             </span>
                           </span>
+                          {order.logistics_contact_name &&
+                            order.logistics_contact_name !== order.logistics_partner_name && (
+                              <span className="text-[11px] text-slate-400">
+                                ({order.logistics_contact_name})
+                              </span>
+                            )}
                           {order.vehicle_title && (
-                            <span className="text-[11px] font-bold text-slate-200 bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-700">
+                            <span className="text-[11px] font-bold text-slate-200 bg-slate-900 px-2.5 py-0.5 rounded-lg border border-slate-700">
                               {order.vehicle_title}
                               {order.vehicle_plate ? ` • ${order.vehicle_plate}` : ""}
                             </span>
                           )}
-                          {order.logistics_ticket_number && (
-                            <span className="text-[11px] font-mono font-bold text-indigo-300 bg-indigo-500/10 px-2.5 py-1.5 rounded-xl border border-indigo-500/20">
-                              {order.logistics_ticket_number}
-                              {order.logistics_ticket_status
-                                ? ` (${order.logistics_ticket_status.replace(/_/g, " ")})`
-                                : ""}
-                            </span>
-                          )}
+                        </div>
+
+                        {order.logistics_ticket_number && (
+                          <span className="text-[11px] font-mono font-bold text-indigo-300 bg-indigo-500/10 px-2.5 py-0.5 rounded-lg border border-indigo-500/20">
+                            {order.logistics_ticket_number}
+                            {order.logistics_ticket_status
+                              ? ` (${order.logistics_ticket_status.replace(/_/g, " ")})`
+                              : ""}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                        {order.logistics_partner_phone ? (
+                          <a
+                            href={`tel:${order.logistics_partner_phone}`}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/20 font-bold transition"
+                          >
+                            <Phone className="w-3 h-3" />
+                            <span>{order.logistics_partner_phone}</span>
+                          </a>
+                        ) : (
+                          <span className="text-slate-500 italic">No phone on file</span>
+                        )}
+
+                        {order.logistics_partner_email ? (
+                          <a
+                            href={`mailto:${order.logistics_partner_email}`}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/20 font-bold transition"
+                          >
+                            <Mail className="w-3 h-3" />
+                            <span>{order.logistics_partner_email}</span>
+                          </a>
+                        ) : (
+                          <span className="text-slate-500 italic">No email on file</span>
+                        )}
+
+                        {order.pickup_location && (
+                          <span className="inline-flex items-center gap-1 text-slate-300">
+                            <MapPin className="w-3 h-3 text-amber-400" />
+                            <span>Pickup: {order.pickup_location}</span>
+                          </span>
+                        )}
+
+                        {Number(order.logistics_fee || 0) > 0 && (
+                          <span className="text-emerald-400 font-bold">
+                            Haulage Fee: ₦{Number(order.logistics_fee).toLocaleString()}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Card Controls Footer: Logistics Action & Status Update */}
+                  <div className="pt-3 border-t border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    {/* Logistics Actions & Dual Confirmation */}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {order.distributor_id ? (
+                        <>
                           {order.logistics_ticket_id && (
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
@@ -854,14 +910,19 @@ export default function SalesDistributionDashboard() {
                             )}
                         </>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => openAssignModal(order)}
-                          className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 flex items-center gap-1.5 transition cursor-pointer"
-                        >
-                          <Truck className="w-3.5 h-3.5" />
-                          <span>Assign Logistics &amp; Vehicle</span>
-                        </button>
+                        <>
+                          <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
+                            Logistics Partner:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openAssignModal(order)}
+                            className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md shadow-blue-600/20 flex items-center gap-1.5 transition cursor-pointer"
+                          >
+                            <Truck className="w-3.5 h-3.5" />
+                            <span>Assign Logistics &amp; Vehicle</span>
+                          </button>
+                        </>
                       )}
                     </div>
 
