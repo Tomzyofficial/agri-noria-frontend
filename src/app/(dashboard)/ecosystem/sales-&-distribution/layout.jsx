@@ -82,7 +82,7 @@ function SalesLayoutInner({ children }) {
       icon: <LayoutDashboard className="w-4 h-4" />,
     },
     {
-      label: "Shipments",
+      label: "Shipments & Tracing",
       href: "/ecosystem/sales-&-distribution/shipments",
       icon: <Truck className="w-4 h-4" />,
     },

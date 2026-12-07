@@ -18,9 +18,10 @@ import {
   FaUser,
   FaBoxes,
 } from "react-icons/fa";
-import { Clock, CheckCircle2, AlertCircle, RefreshCw, Pencil, Check, X, Landmark, Truck, ShieldCheck, MapPin, Loader2, Phone, Mail } from "lucide-react";
+import { Clock, CheckCircle2, AlertCircle, RefreshCw, Pencil, Check, X, Landmark, Truck, ShieldCheck, MapPin, Loader2, Phone, Mail, Search } from "lucide-react";
 import { toast } from "react-toastify";
 import { Button } from "@/components/ui/Button";
+import DeliveryTraceModal from "@/components/sales/DeliveryTraceModal";
 
 export default function SalesDistributionDashboard() {
   const [stats, setStats] = useState({
@@ -59,6 +60,9 @@ export default function SalesDistributionDashboard() {
   const [assignPickupLocation, setAssignPickupLocation] = useState("Central Ecosystem Warehouse");
   const [assignHaulageFee, setAssignHaulageFee] = useState("0");
   const [submittingAssign, setSubmittingAssign] = useState(false);
+
+  // Delivery Trace & Query Modal State
+  const [traceModalState, setTraceModalState] = useState({ order: null, initialTarget: "auto" });
 
   // Forms states
   const [warehouseForm, setWarehouseForm] = useState({
@@ -421,8 +425,16 @@ export default function SalesDistributionDashboard() {
       const matchesSearch =
         !searchQuery ||
         (order.id && order.id.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (order.logistics_ticket_number &&
+          order.logistics_ticket_number.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (order.logistics_partner_name &&
+          order.logistics_partner_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (order.buyer_name &&
           order.buyer_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (order.buyer_phone &&
+          order.buyer_phone.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (order.buyer_email &&
+          order.buyer_email.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (order.delivery_address &&
           order.delivery_address
             .toLowerCase()
@@ -441,6 +453,12 @@ export default function SalesDistributionDashboard() {
           ? order.status === "in_transit" ||
             order.status === "awaiting_buyer_confirmation" ||
             order.status === "awaiting_logistics_confirmation"
+          : statusFilter === "missing_buyer"
+          ? (Boolean(order.distributor_id) || Boolean(order.logistics_ticket_id)) &&
+            !order.buyer_confirmed_delivery
+          : statusFilter === "missing_logistics"
+          ? (Boolean(order.distributor_id) || Boolean(order.logistics_ticket_id)) &&
+            !order.logistics_confirmed_delivery
           : statusFilter === "delivered"
           ? order.status === "delivered" || order.status === "completed"
           : true;
@@ -598,6 +616,8 @@ export default function SalesDistributionDashboard() {
               { id: "assigned", label: "Assigned" },
               { id: "processing", label: "Processing" },
               { id: "in_transit", label: "In Transit / POD" },
+              { id: "missing_buyer", label: "Missing Buyer Confirm" },
+              { id: "missing_logistics", label: "Missing Logistics POD" },
               { id: "delivered", label: "Delivered" },
             ].map((tab) => (
               <button
@@ -658,6 +678,26 @@ export default function SalesDistributionDashboard() {
                           <h3 className="text-base sm:text-lg font-black text-white tracking-tight">
                             {order.buyer_name || "Off-taker Order"}
                           </h3>
+                          {(order.buyer_phone || order.buyer_email) && (
+                            <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-400 mt-0.5">
+                              {order.buyer_phone && (
+                                <a
+                                  href={`tel:${order.buyer_phone}`}
+                                  className="inline-flex items-center gap-1 hover:text-emerald-300"
+                                >
+                                  <Phone className="w-3 h-3" /> {order.buyer_phone}
+                                </a>
+                              )}
+                              {order.buyer_email && (
+                                <a
+                                  href={`mailto:${order.buyer_email}`}
+                                  className="inline-flex items-center gap-1 hover:text-blue-300"
+                                >
+                                  <Mail className="w-3 h-3" /> {order.buyer_email}
+                                </a>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -679,6 +719,22 @@ export default function SalesDistributionDashboard() {
                           <FaShieldAlt className="w-3 h-3 text-cyan-400" />
                           <span>Escrow Secured</span>
                         </div>
+                      )}
+
+                      {(order.tracing_status === "tracing_active" || order.tracing_status === "escalated") && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
+                            order.tracing_status === "escalated"
+                              ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                              : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                          }`}
+                        >
+                          <Search className="w-3 h-3" />
+                          <span>
+                            {order.tracing_status === "escalated" ? "Escalated" : "Tracing"}
+                            {Number(order.query_count || 0) > 0 ? ` • ${order.query_count}` : ""}
+                          </span>
+                        </span>
                       )}
                     </div>
 
@@ -908,6 +964,22 @@ export default function SalesDistributionDashboard() {
                                 Change Vehicle
                               </button>
                             )}
+                          {(!order.logistics_confirmed_delivery ||
+                            !order.buyer_confirmed_delivery ||
+                            (Array.isArray(order.trace_logs) && order.trace_logs.length > 0)) && (
+                            <button
+                              type="button"
+                              onClick={() => setTraceModalState({ order, initialTarget: "auto" })}
+                              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Search className="w-3.5 h-3.5" />
+                              <span>
+                                {!order.logistics_confirmed_delivery || !order.buyer_confirmed_delivery
+                                  ? "Trace / Query"
+                                  : "Trace Log"}
+                              </span>
+                            </button>
+                          )}
                         </>
                       ) : (
                         <>
@@ -1522,6 +1594,16 @@ export default function SalesDistributionDashboard() {
           </div>
         );
       })()}
+
+      {/* DELIVERY TRACE & QUERY MODAL */}
+      {traceModalState.order && (
+        <DeliveryTraceModal
+          order={traceModalState.order}
+          initialTarget={traceModalState.initialTarget}
+          onClose={() => setTraceModalState({ order: null, initialTarget: "auto" })}
+          onSuccess={() => fetchEcosystemOrders()}
+        />
+      )}
     </div>
   );
 }
