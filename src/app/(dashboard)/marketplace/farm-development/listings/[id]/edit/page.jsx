@@ -4,6 +4,7 @@ import axios from "axios";
 import { Unauthorized } from "@/components/dashboard/Unauthorized";
 import { verifyVendorSession } from "@/actions/session";
 import { isAllowedMarketplaceRole } from "@/utils/roleHelper";
+import Breadcrumbs from "@/components/dashboard/BreadCrumbs";
 
 export default async function Page({ params }) {
    const session = await verifyVendorSession();
@@ -20,5 +21,15 @@ export default async function Page({ params }) {
       return;
    }
 
-   return <EditServiceListing listing={listing} />;
+   return (
+      <>
+         <Breadcrumbs
+            breadcrumbs={[
+               { label: "Service Listings", href: "/marketplace/farm-development/listings" },
+               { label: "Edit Service Listing", href: `/marketplace/farm-development/listings/${id}/edit`, active: true },
+            ]}
+         />
+         <EditServiceListing listing={listing} />;
+      </>
+   );
 }

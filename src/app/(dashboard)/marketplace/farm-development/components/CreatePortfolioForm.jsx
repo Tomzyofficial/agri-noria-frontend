@@ -54,14 +54,14 @@ export default function CreatePortfolioPage() {
       () => () => {
          if (featuredPreviewUrl) URL.revokeObjectURL(featuredPreviewUrl);
       },
-      [featuredPreviewUrl],
+      [featuredPreviewUrl]
    );
 
    useEffect(
       () => () => {
          galleryPreviewUrls.forEach((url) => URL.revokeObjectURL(url));
       },
-      [galleryPreviewUrls],
+      [galleryPreviewUrls]
    );
 
    // STEP VALIDATION USING RHF + ZOD
@@ -175,7 +175,11 @@ export default function CreatePortfolioPage() {
                const isCurrent = currentStep === step;
                const isComplete = currentStep > step;
                return (
-                  <div key={label} aria-current={isCurrent ? "step" : undefined} className={`rounded-lg border px-3 py-3 text-center text-sm font-medium transition-colors ${isCurrent ? "border-green-600 bg-green-50 text-green-800 dark:border-green-400 dark:bg-green-950/40 dark:text-green-300" : isComplete ? "border-green-200 bg-green-50/60 text-green-700 dark:border-green-900 dark:bg-green-950/20 dark:text-green-400" : "border-gray-200 bg-gray-50 text-gray-500 dark:border-white/10 dark:bg-white/5 dark:text-gray-400"}`}>
+                  <div
+                     key={label}
+                     aria-current={isCurrent ? "step" : undefined}
+                     className={`rounded-lg border px-3 py-3 text-center text-sm font-medium transition-colors ${isCurrent ? "border-green-600 bg-green-50 text-green-800 dark:border-green-400 dark:bg-green-950/40 dark:text-green-300" : isComplete ? "border-green-200 bg-green-50/60 text-green-700 dark:border-green-900 dark:bg-green-950/20 dark:text-green-400" : "border-gray-200 bg-gray-50 text-gray-500 dark:border-white/10 dark:bg-white/5 dark:text-gray-400"}`}
+                  >
                      <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white text-xs shadow-sm dark:bg-black/20">{step}</span>
                      <span className="hidden sm:inline">{label}</span>
                      <span className="sm:hidden">Step {step}</span>
@@ -189,7 +193,7 @@ export default function CreatePortfolioPage() {
             <section className="space-y-6">
                <div>
                   <Label htmlFor="title" className="flex items-center">
-                     Project Title <FaAsterisk className="w-[6px] h-[6px] ml-[2px]" />
+                     Project Title
                   </Label>
                   <Input id="title" autoComplete="on" {...register("title")} placeholder="e.g., Modern Poultry House Construction" className="mt-2" />
                   {errors.title && <p className="mt-1 text-sm text-red-600">{errors.title.message}</p>}
@@ -197,7 +201,7 @@ export default function CreatePortfolioPage() {
 
                <div>
                   <Label htmlFor="category" className="flex items-center">
-                     Category <FaAsterisk className="w-[6px] h-[6px] ml-[2px]" />
+                     Category
                   </Label>
                   <select id="category" {...register("category")} className="mt-2 w-full rounded-lg border border-gray-300 bg-white p-3 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/20 dark:border-white/15 dark:bg-black/20">
                      <option value="">Select category</option>
@@ -219,7 +223,7 @@ export default function CreatePortfolioPage() {
 
                <div>
                   <Label htmlFor="completion_date" className="flex items-center">
-                     Completion Date <FaAsterisk className="w-[6px] h-[6px] ml-[2px]" />
+                     Completion Date
                   </Label>
                   <Input id="completion_date" type="date" {...register("completion_date")} className="mt-2" />
                   {errors.completion_date && <p className="mt-1 text-sm text-red-600">{errors.completion_date.message}</p>}
@@ -232,7 +236,7 @@ export default function CreatePortfolioPage() {
             <section className="space-y-6">
                <div>
                   <Label htmlFor="description" className="flex items-center">
-                     Description <FaAsterisk className="w-[6px] h-[6px] ml-[2px]" />
+                     Description
                   </Label>
                   <Textarea id="description" autoComplete="on" {...register("description")} rows={6} className="mt-2 w-full border p-3" placeholder="Well detailed description of the project..." />
                   {errors.description && <p className="mt-1 text-sm text-red-600">{errors.description.message}</p>}
@@ -275,16 +279,18 @@ export default function CreatePortfolioPage() {
          {currentStep === 3 && (
             <section className="grid gap-5 md:grid-cols-2">
                <div className="rounded-xl border border-dashed border-green-300 bg-green-50/50 p-5 dark:border-green-900 dark:bg-green-950/10">
-                  <Label className="mb-1 block font-semibold">Featured image <span className="text-red-600">*</span></Label>
+                  <Label className="mb-1 block font-semibold">
+                     Featured image <span className="text-red-600">*</span>
+                  </Label>
                   <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">Choose one image to represent this project.</p>
-                  <ImageUploadPreview id="featured-image" text={featuredPreviewUrl ? "Change featured image" : "Choose featured image"} handleChange={handleFeaturedImage} preview={featuredPreviewUrl ? [featuredPreviewUrl] : []} loading={loading} inputProps={{ accept: "image/png,image/jpeg,image/webp" }} />
+                  <ImageUploadPreview id="featured_image" text={featuredPreviewUrl ? "Change featured image" : "Choose featured image"} handleChange={handleFeaturedImage} preview={featuredPreviewUrl ? [featuredPreviewUrl] : []} loading={loading} inputProps={{ accept: "image/png,image/jpeg,image/webp" }} />
                   {errors.featured_image && <p className="mt-2 text-sm text-red-600">{errors.featured_image.message}</p>}
                </div>
 
                <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-5 dark:border-white/15 dark:bg-white/5">
                   <Label className="mb-1 block font-semibold">Gallery images</Label>
                   <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">Select up to 5 images to show more of the project.</p>
-                  <ImageUploadPreview id="gallery-images" text="Choose gallery images" handleChange={handleGalleryImages} preview={galleryPreviewUrls} loading={loading} inputProps={{ multiple: true, accept: "image/png,image/jpeg,image/webp" }} />
+                  <ImageUploadPreview id="gallery_images" text="Choose gallery images" handleChange={handleGalleryImages} preview={galleryPreviewUrls} loading={loading} inputProps={{ multiple: true, accept: "image/png,image/jpeg,image/webp" }} />
                   <p className="mt-2 text-xs text-gray-500">{galleryPreviews.length} of 5 images selected · JPG, PNG or WEBP, up to 10 MB each</p>
                   {errors.gallery_images && <p className="mt-1 text-sm text-red-600">{errors.gallery_images.message}</p>}
                </div>
@@ -306,7 +312,7 @@ export default function CreatePortfolioPage() {
                   Next
                </Button>
             ) : (
-               <SubmitButton loading={loading} />
+               <SubmitButton loading={loading} text="Publish Portfolio" />
             )}
          </div>
       </form>

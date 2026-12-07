@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import ProviderDetailClient from "../../components/ProviderDetailClient";
 import { apiUrl } from "@/_lib/api";
+import { Footer } from "@/components/ui/Footer";
 
 async function getProvider(businessName) {
    const res = await fetch(apiUrl(`/api/farm-development/public/providers/${businessName}`), { cache: "no-store" });
@@ -22,5 +23,10 @@ export default async function ProviderDetailPage({ params }) {
    const { businessName } = await params;
    const provider = await getProvider(businessName);
    if (!provider) notFound();
-   return <ProviderDetailClient provider={provider} />;
+   return (
+      <>
+         <ProviderDetailClient provider={provider} />
+         <Footer />
+      </>
+   );
 }

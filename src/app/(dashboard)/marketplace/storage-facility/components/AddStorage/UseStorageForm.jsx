@@ -1,8 +1,9 @@
 "use client";
 import { storageFormSchema } from "@/_lib/validations/ValidateStorageListing";
 import { imageFileTypes, MAX_FILE_SIZE } from "@/utils/otherUtils";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
+import { useRouter } from "next/navigation";
 
 export function useStorageForm() {
    const [loading, setLoading] = useState(false);
@@ -22,6 +23,15 @@ export function useStorageForm() {
       features: [],
       image: "",
    });
+
+   const router = useRouter();
+
+   useEffect(
+      () => () => {
+         preview.forEach((url) => URL.revokeObjectURL(url));
+      },
+      [preview]
+   );
 
    const handleChange = (e) => {
       const { name, type, value, files } = e.target;
@@ -123,8 +133,9 @@ export function useStorageForm() {
             throw new Error(data.error || "Failed to add storage facility.");
          }
          Object.keys(formData).forEach((key) => setFormData((prev) => ({ ...prev, [key]: "", features: [] })));
-         setPreview(null);
+         setPreview([]);
          toast.success(data.message);
+         router.push("/marketplace/storage-facility/storage-facilities");
       } catch (error) {
          toast.error(error.message || "Something went wrong. Try again.");
       } finally {

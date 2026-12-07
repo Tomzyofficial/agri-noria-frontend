@@ -140,10 +140,10 @@ export default function DashboardLayout({ children }) {
                {menuOpen ? <X className="text-white dark:text-black" /> : <Menu className="text-white dark:text-black" />}
             </div>
 
-            <div className={`${menuOpen && "left-0 w-64 h-full bg-[#fafafa] shadow shadow-md"} transition-all duration-300 fixed z-1 -left-64 top-0 lg:left-0 lg:w-64 lg:h-screen dark:bg-(--card-dark) dark:text-(--foreground) lg:bg-[#fafafa] lg:shadow lg:shadow-md p-2`}>
+            <div className={`${menuOpen && "left-0 w-64 h-full bg-(--gray-color) dark:bg-black shadow shadow-md"} transition-all duration-300 fixed z-1 -left-64 top-0 lg:left-0 lg:w-64 lg:h-screen dark:bg-(--card-dark) dark:text-(--foreground) lg:bg-(--gray-color) lg:shadow lg:shadow-md p-2`}>
                <nav
                   className={`
-                  ${menuOpen ? "flex flex-col" : "hidden"} lg:flex lg:flex-col space-y-2
+                  ${menuOpen ? "flex flex-col" : "hidden"} h-[calc(100%-4rem)] overflow-y-auto  lg:flex lg:flex-col space-y-2
                `}
                >
                   {navMenu.map((item) => (
@@ -152,7 +152,7 @@ export default function DashboardLayout({ children }) {
                      </Link>
                   ))}
 
-                  <Button onClick={handleSignout} type="submit" className="cursor-pointer flex items-center text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 p-2 rounded-lg transition-colors w-[calc(100%-2rem)] justify-start gap-2 bg-transparent">
+                  <Button onClick={handleSignout} type="submit" className="cursor-pointer flex items-center text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 p-2 rounded-lg transition-colors w-[calc(100%-2rem)] justify-start gap-2 bg-transparent absolute bottom-4 left-4">
                      <span>
                         <LogOut className="w-4 mr-1" />
                      </span>
