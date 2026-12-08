@@ -282,7 +282,7 @@ export default function InspectionsPage() {
                <h1 className="text-4xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-green-600 to-emerald-400">Farm Inspections</h1>
                <p className="text-gray-500 mt-1 text-lg">Manage and track all farm inspection activities</p>
             </div>
-            <Button onClick={() => setShowForm(!showForm)} className="flex items-center gap-2 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white shadow-lg shadow-green-500/30 transition-all hover:-translate-y-0.5 active:translate-y-0 rounded-xl px-6 py-6 font-medium text-lg">
+            <Button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white shadow-lg shadow-green-500/30 transition-all hover:-translate-y-0.5 active:translate-y-0 rounded-xl px-6 py-6 font-medium text-lg">
                <Plus className="w-5 h-5" /> Record Inspection
             </Button>
          </div>
@@ -305,12 +305,25 @@ export default function InspectionsPage() {
          )}
 
          {showForm && (
-            <Card className="border-0 shadow-2xl bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl rounded-2xl overflow-hidden animate-in fade-in slide-in-from-top-4 duration-500 ring-1 ring-black/5 dark:ring-white/10">
-               <CardHeader className="bg-gradient-to-r from-green-50/50 to-emerald-50/50 dark:from-green-900/20 dark:to-emerald-900/20 border-b border-gray-100 dark:border-gray-800">
-                  <CardTitle className="text-xl font-bold text-gray-800 dark:text-gray-100">Record New Inspection</CardTitle>
-               </CardHeader>
-               <CardContent className="p-6">
-                  <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-5 animate-in fade-in duration-200">
+               <Card className="border-0 shadow-2xl bg-white dark:bg-gray-900 rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden ring-1 ring-black/10 dark:ring-white/10">
+                  <CardHeader className="bg-gradient-to-r from-green-50/70 to-emerald-50/70 dark:from-green-900/20 dark:to-emerald-900/20 border-b border-gray-100 dark:border-gray-800 flex flex-row items-center justify-between shrink-0 py-4 px-6">
+                     <div>
+                        <CardTitle className="text-xl font-black text-gray-800 dark:text-gray-100">Record New Inspection</CardTitle>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                           Submit geotagged field inspection notes, photos, and videos
+                        </p>
+                     </div>
+                     <button
+                        type="button"
+                        onClick={() => setShowForm(false)}
+                        className="p-2 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+                     >
+                        <X className="w-5 h-5" />
+                     </button>
+                  </CardHeader>
+                  <CardContent className="p-6 flex-1 overflow-y-auto">
+                     <form onSubmit={handleSubmit} className="space-y-6">
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                            <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Farmer / Farm</label>
@@ -475,9 +488,10 @@ export default function InspectionsPage() {
                            Save Inspection
                         </Button>
                      </div>
-                  </form>
-               </CardContent>
-            </Card>
+                     </form>
+                  </CardContent>
+               </Card>
+            </div>
          )}
 
          {/* Stats */}

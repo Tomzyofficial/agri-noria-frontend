@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { 
    Layers, Users, ShieldCheck, UserPlus, Trash2, MapPin, Search, 
    CheckCircle2, AlertCircle, RefreshCw, Phone, Mail, Award, Activity, 
-   Sprout, ChevronRight, Check, X, Loader2, ArrowRight, FileText, Eye
+   Sprout, ChevronRight, Check, X, Loader2, ArrowRight, FileText, Eye, Video, ExternalLink
 } from "lucide-react";
 import { toast } from "react-toastify";
 import Link from "next/link";
@@ -23,6 +23,8 @@ export default function ProgrammeMonitoringPage() {
    const [reviewingReportId, setReviewingReportId] = useState(null);
    const [rejectingReport, setRejectingReport] = useState(null);
    const [rejectionReason, setRejectionReason] = useState("");
+   const [selectedReport, setSelectedReport] = useState(null);
+   const [zoomMedia, setZoomMedia] = useState(null);
    const [activeViewTab, setActiveViewTab] = useState("officers"); // "officers" | "farmers" | "reports"
 
    // 0. Fetch user session to identify Program Director
@@ -718,7 +720,12 @@ export default function ProgrammeMonitoringPage() {
                                              const isApprovedRep = ["verified", "approved", "pass"].includes(stLower);
                                              const isRejectedRep = ["rejected", "failed", "fail"].includes(stLower);
                                              return (
-                                             <tr key={rep.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30">
+                                             <tr
+                                                key={rep.id}
+                                                onClick={() => setSelectedReport(rep)}
+                                                className="hover:bg-amber-50/40 dark:hover:bg-gray-800/40 cursor-pointer transition-colors"
+                                                title="Click row to view full inspection report, photos & video"
+                                             >
                                                 <td className="p-3">
                                                    <p className="font-bold text-gray-900 dark:text-white">{rep.officer_name || "Field Officer"}</p>
                                                    <p className="text-[10px] text-gray-400 uppercase">{rep.officer_role || "Officer"}</p>
@@ -753,11 +760,18 @@ export default function ProgrammeMonitoringPage() {
                                                             {Number(rep.latitude).toFixed(4)}, {Number(rep.longitude).toFixed(4)}
                                                          </span>
                                                       )}
-                                                      {Array.isArray(rep.image_urls) && rep.image_urls.length > 0 && (
-                                                         <a href={rep.image_urls[0]} target="_blank" rel="noreferrer" className="text-[10px] font-bold text-amber-600 hover:underline inline-flex items-center gap-1">
-                                                            <Eye className="w-3 h-3" /> {rep.image_urls.length} Photo(s)
-                                                         </a>
-                                                      )}
+                                                      <div className="flex flex-wrap items-center gap-2">
+                                                         {Array.isArray(rep.image_urls) && rep.image_urls.length > 0 && (
+                                                            <span className="text-[10px] font-bold text-amber-600 inline-flex items-center gap-1">
+                                                               <Eye className="w-3 h-3" /> {rep.image_urls.length} Photo(s)
+                                                            </span>
+                                                         )}
+                                                         {rep.video_url && (
+                                                            <span className="text-[10px] font-bold text-indigo-600 inline-flex items-center gap-1">
+                                                               <Video className="w-3 h-3" /> Video
+                                                            </span>
+                                                         )}
+                                                      </div>
                                                    </div>
                                                 </td>
                                                 <td className="p-3 text-gray-400">
@@ -765,29 +779,36 @@ export default function ProgrammeMonitoringPage() {
                                                       ? new Date(rep.timestamp_recorded || rep.created_at).toLocaleDateString()
                                                       : "—"}
                                                 </td>
-                                                <td className="p-3 text-right">
-                                                   {!isApprovedRep && !isRejectedRep ? (
-                                                      <div className="inline-flex items-center gap-1.5">
-                                                         <button
-                                                            type="button"
-                                                            onClick={() => handleReviewInspection(rep.id, "approve")}
-                                                            disabled={reviewingReportId === rep.id}
-                                                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                                         >
-                                                            <Check className="w-3 h-3" /> Approve
-                                                         </button>
-                                                         <button
-                                                            type="button"
-                                                            onClick={() => { setRejectingReport(rep); setRejectionReason(""); }}
-                                                            disabled={reviewingReportId === rep.id}
-                                                            className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                                         >
-                                                            <X className="w-3 h-3" /> Reject
-                                                         </button>
-                                                      </div>
-                                                   ) : (
-                                                      <span className="text-[10px] font-bold text-gray-400 uppercase">Reviewed</span>
-                                                   )}
+                                                <td className="p-3 text-right" onClick={(e) => e.stopPropagation()}>
+                                                   <div className="inline-flex items-center gap-1.5">
+                                                      <button
+                                                         type="button"
+                                                         onClick={() => setSelectedReport(rep)}
+                                                         className="px-2.5 py-1 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                                      >
+                                                         <Eye className="w-3 h-3" /> View
+                                                      </button>
+                                                      {!isApprovedRep && !isRejectedRep && (
+                                                         <>
+                                                            <button
+                                                               type="button"
+                                                               onClick={() => handleReviewInspection(rep.id, "approve")}
+                                                               disabled={reviewingReportId === rep.id}
+                                                               className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                                            >
+                                                               <Check className="w-3 h-3" /> Approve
+                                                            </button>
+                                                            <button
+                                                               type="button"
+                                                               onClick={() => { setRejectingReport(rep); setRejectionReason(""); }}
+                                                               disabled={reviewingReportId === rep.id}
+                                                               className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                                            >
+                                                               <X className="w-3 h-3" /> Reject
+                                                            </button>
+                                                         </>
+                                                      )}
+                                                   </div>
                                                 </td>
                                              </tr>
                                              );
@@ -902,6 +923,255 @@ export default function ProgrammeMonitoringPage() {
                         {isAssigning ? "Assigning..." : "Confirm Assignment"}
                      </button>
                   </div>
+               </div>
+            </div>
+         )}
+
+         {/* MODAL: Full Field Inspection Report Details (Photos, Video & GPS) */}
+         {selectedReport && (() => {
+            const repLower = String(selectedReport.status || "pending").toLowerCase();
+            const isRepApproved = ["verified", "approved", "pass"].includes(repLower);
+            const isRepRejected = ["rejected", "failed", "fail"].includes(repLower);
+            const images = Array.isArray(selectedReport.image_urls) ? selectedReport.image_urls.filter(Boolean) : [];
+            const geoMeta = selectedReport.geospatial_metadata && typeof selectedReport.geospatial_metadata === "object"
+               ? selectedReport.geospatial_metadata
+               : null;
+            return (
+               <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+                  <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl max-w-3xl w-full max-h-[92vh] border border-gray-200 dark:border-gray-800 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                     {/* Modal Header */}
+                     <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-amber-50/70 dark:bg-amber-950/20 shrink-0">
+                        <div>
+                           <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-black text-base sm:text-lg text-gray-900 dark:text-white">
+                                 Field Inspection Report Details
+                              </h3>
+                              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                                 isRepApproved
+                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                    : isRepRejected
+                                    ? "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300"
+                                    : "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                              }`}>
+                                 {selectedReport.status || "Pending"}
+                              </span>
+                           </div>
+                           <p className="text-xs text-gray-500 mt-0.5">
+                              Recorded {selectedReport.timestamp_recorded || selectedReport.created_at
+                                 ? new Date(selectedReport.timestamp_recorded || selectedReport.created_at).toLocaleString()
+                                 : "Recently"}
+                           </p>
+                        </div>
+                        <button
+                           type="button"
+                           onClick={() => setSelectedReport(null)}
+                           className="p-2 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+                        >
+                           <X className="w-5 h-5" />
+                        </button>
+                     </div>
+
+                     {/* Scrollable Body */}
+                     <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+                        {/* Officer & Farmer Summary */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                           <div className="p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 space-y-1">
+                              <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">Submitted By Field Officer</p>
+                              <p className="font-black text-sm text-gray-900 dark:text-white">{selectedReport.officer_name || "Field Officer"}</p>
+                              <p className="text-gray-500 capitalize">{selectedReport.officer_role || "Field Officer"}</p>
+                              {selectedReport.officer_email && (
+                                 <a href={`mailto:${selectedReport.officer_email}`} className="text-amber-600 hover:underline inline-flex items-center gap-1 pt-0.5 font-semibold">
+                                    <Mail className="w-3 h-3" /> {selectedReport.officer_email}
+                                 </a>
+                              )}
+                           </div>
+
+                           <div className="p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 space-y-1">
+                              <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">Inspected Farmer / Cluster</p>
+                              <p className="font-black text-sm text-gray-900 dark:text-white">
+                                 {selectedReport.farmer_name || selectedReport.cluster_name || "Assigned Farm"}
+                              </p>
+                              {selectedReport.commodity && (
+                                 <p className="text-emerald-600 dark:text-emerald-400 font-bold">Commodity: {selectedReport.commodity}</p>
+                              )}
+                              {selectedReport.cluster_name && (
+                                 <p className="text-gray-500">Cluster: {selectedReport.cluster_name}</p>
+                              )}
+                           </div>
+                        </div>
+
+                        {/* Geospatial Coordinates */}
+                        <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-800/50 flex flex-wrap items-center justify-between gap-3">
+                           <div className="space-y-0.5">
+                              <p className="text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                                 <MapPin className="w-3.5 h-3.5" /> Geotagged Inspection Location
+                              </p>
+                              {selectedReport.latitude && selectedReport.longitude ? (
+                                 <p className="font-mono font-bold text-gray-800 dark:text-gray-200">
+                                    Lat: {Number(selectedReport.latitude).toFixed(6)}, Lng: {Number(selectedReport.longitude).toFixed(6)}
+                                    {geoMeta?.accuracy ? ` (Accuracy: ±${Math.round(geoMeta.accuracy)}m)` : ""}
+                                 </p>
+                              ) : (
+                                 <p className="text-gray-500 italic">No GPS coordinates captured with this report</p>
+                              )}
+                           </div>
+                           {selectedReport.latitude && selectedReport.longitude && (
+                              <a
+                                 href={`https://www.google.com/maps?q=${selectedReport.latitude},${selectedReport.longitude}`}
+                                 target="_blank"
+                                 rel="noreferrer"
+                                 className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold inline-flex items-center gap-1.5 shadow-xs"
+                              >
+                                 <ExternalLink className="w-3.5 h-3.5" /> View on Map
+                              </a>
+                           )}
+                        </div>
+
+                        {/* Full Notes & Findings */}
+                        <div className="p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 space-y-1.5">
+                           <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">Inspection Findings &amp; Notes</p>
+                           <p className="text-sm text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-wrap">
+                              {selectedReport.notes || "No field notes provided."}
+                           </p>
+                           {selectedReport.rejection_reason && (
+                              <div className="mt-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300">
+                                 <strong>Rejection Reason:</strong> {selectedReport.rejection_reason}
+                              </div>
+                           )}
+                        </div>
+
+                        {/* Evidence Photos */}
+                        <div className="space-y-2.5">
+                           <div className="flex items-center justify-between">
+                              <p className="text-[10px] font-black uppercase tracking-wider text-gray-500">
+                                 Inspection Photos ({images.length})
+                              </p>
+                           </div>
+                           {images.length > 0 ? (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                                 {images.map((src, idx) => {
+                                    const looksLikeVideo =
+                                       typeof src === "string" &&
+                                       (src.startsWith("data:video/") || /\.(mp4|webm|mov|ogg)(\?|$)/i.test(src));
+                                    return (
+                                       <div
+                                          key={idx}
+                                          className="rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-black aspect-video relative group"
+                                       >
+                                          {looksLikeVideo ? (
+                                             <video controls playsInline className="w-full h-full object-contain" src={src} />
+                                          ) : (
+                                             <button
+                                                type="button"
+                                                onClick={() => setZoomMedia(src)}
+                                                className="w-full h-full cursor-pointer block relative"
+                                             >
+                                                <img
+                                                   src={src}
+                                                   alt={`Inspection photo ${idx + 1}`}
+                                                   className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                                                />
+                                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                                                   <Eye className="w-5 h-5 text-white" />
+                                                </div>
+                                             </button>
+                                          )}
+                                       </div>
+                                    );
+                                 })}
+                              </div>
+                           ) : (
+                              <div className="p-4 rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 text-center text-gray-400">
+                                 No photos attached to this report.
+                              </div>
+                           )}
+                        </div>
+
+                        {/* Evidence Video */}
+                        {selectedReport.video_url && (
+                           <div className="space-y-2">
+                              <div className="flex items-center justify-between">
+                                 <p className="text-[10px] font-black uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
+                                    <Video className="w-3.5 h-3.5 text-indigo-500" /> Field Inspection Video
+                                 </p>
+                                 <a
+                                    href={selectedReport.video_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-[11px] font-bold text-indigo-600 hover:underline inline-flex items-center gap-1"
+                                 >
+                                    <ExternalLink className="w-3 h-3" /> Open Video
+                                 </a>
+                              </div>
+                              <div className="rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-black">
+                                 <video
+                                    controls
+                                    playsInline
+                                    className="w-full max-h-80 object-contain mx-auto"
+                                    src={selectedReport.video_url}
+                                 />
+                              </div>
+                           </div>
+                        )}
+                     </div>
+
+                     {/* Modal Footer */}
+                     <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                        <button
+                           type="button"
+                           onClick={() => setSelectedReport(null)}
+                           className="px-4 py-2 text-xs font-bold rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+                        >
+                           Close
+                        </button>
+                        {!isRepApproved && !isRepRejected && (
+                           <div className="flex items-center gap-2">
+                              <button
+                                 type="button"
+                                 onClick={() => {
+                                    const repToReject = selectedReport;
+                                    setSelectedReport(null);
+                                    setRejectingReport(repToReject);
+                                    setRejectionReason("");
+                                 }}
+                                 className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                              >
+                                 <X className="w-3.5 h-3.5" /> Reject Report
+                              </button>
+                              <button
+                                 type="button"
+                                 disabled={reviewingReportId === selectedReport.id}
+                                 onClick={async () => {
+                                    await handleReviewInspection(selectedReport.id, "approve");
+                                    setSelectedReport(null);
+                                 }}
+                                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              >
+                                 <Check className="w-3.5 h-3.5" /> Approve Inspection
+                              </button>
+                           </div>
+                        )}
+                     </div>
+                  </div>
+               </div>
+            );
+         })()}
+
+         {/* Lightbox Zoom for Inspection Photos */}
+         {zoomMedia && (
+            <div
+               className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+               onClick={() => setZoomMedia(null)}
+            >
+               <div className="relative max-w-4xl w-full max-h-[90vh] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+                  <button
+                     type="button"
+                     onClick={() => setZoomMedia(null)}
+                     className="absolute -top-10 right-0 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                  >
+                     <X className="w-5 h-5" />
+                  </button>
+                  <img src={zoomMedia} alt="Inspection Zoom" className="max-h-[85vh] max-w-full rounded-2xl object-contain shadow-2xl" />
                </div>
             </div>
          )}

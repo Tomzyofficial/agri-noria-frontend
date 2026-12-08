@@ -1,4 +1,6 @@
 "use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import {
   FaShoppingCart,
@@ -6,9 +8,22 @@ import {
   FaBoxOpen,
   FaHandshake,
 } from "react-icons/fa";
+import { Lock } from "lucide-react";
 import { useBuyerData } from "./useBuyerData";
+import { verifyVendorSession } from "@/actions/session";
 
 export default function BuyerOverview() {
+  const [isApproved, setIsApproved] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/session", { cache: "no-store" });
+        const sess = res.ok ? await res.json() : await verifyVendorSession();
+        if (sess?.approval_status === "approved") setIsApproved(true);
+      } catch {}
+    })();
+  }, []);
   const {
     loading,
     buyerMatches,
@@ -100,12 +115,18 @@ export default function BuyerOverview() {
         <Card className="border-none shadow-xl bg-white dark:bg-gray-950 rounded-3xl">
           <CardHeader className="p-8 border-b border-gray-50 dark:border-gray-900 flex justify-between items-center">
             <CardTitle className="text-lg font-black">Recent Matches</CardTitle>
-            <a
-              href="/ecosystem/buyer-partner/matching"
-              className="text-xs font-black text-indigo-600 uppercase hover:underline"
-            >
-              View All
-            </a>
+            {isApproved ? (
+              <Link
+                href="/ecosystem/buyer-partner/matching"
+                className="text-xs font-black text-indigo-600 uppercase hover:underline"
+              >
+                View All
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-500 uppercase">
+                <Lock className="w-3 h-3" /> Locked
+              </span>
+            )}
           </CardHeader>
           <CardContent className="p-8">
             <div className="space-y-4">
@@ -134,12 +155,18 @@ export default function BuyerOverview() {
             <CardTitle className="text-lg font-black">
               Logistics Status
             </CardTitle>
-            <a
-              href="/ecosystem/buyer-partner/logistics"
-              className="text-xs font-black text-indigo-600 uppercase hover:underline"
-            >
-              Manage
-            </a>
+            {isApproved ? (
+              <Link
+                href="/ecosystem/buyer-partner/orders"
+                className="text-xs font-black text-indigo-600 uppercase hover:underline"
+              >
+                Track Orders
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-500 uppercase">
+                <Lock className="w-3 h-3" /> Locked
+              </span>
+            )}
           </CardHeader>
           <CardContent className="p-8">
             <div className="space-y-4">

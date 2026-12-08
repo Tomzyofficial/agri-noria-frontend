@@ -26,6 +26,7 @@ const STORAGE_TYPES = [
    "Hermetic Silo / Cocoa & Coffee Facility",
    "Bonded Customs Agricultural Warehouse",
    "General Ambient Produce Store",
+   "Other",
 ];
 
 export default function StorageOnboardingPage() {
@@ -38,6 +39,7 @@ export default function StorageOnboardingPage() {
       cac_number: "",
       address: "",
       storage_type: "Grain Silo Complex",
+      custom_storage_type: "",
       total_capacity_mt: "",
       price_per_mt_month: "",
       description: "",
@@ -205,18 +207,30 @@ export default function StorageOnboardingPage() {
 
       if (!formData.business_name.trim()) return toast.error("Please enter your warehouse / facility name");
       if (!formData.cac_number.trim()) return toast.error("Please provide CAC / RC registration number");
+      if (formData.storage_type === "Other" && !formData.custom_storage_type.trim()) {
+         return toast.error("Please specify your custom warehouse classification");
+      }
       if (!formData.address.trim()) return toast.error("Please provide your physical warehouse location");
       if (!formData.total_capacity_mt) return toast.error("Please enter your total facility capacity in MT");
       if (!formData.license_url) return toast.error("Please upload your CAC or Warehouse Operating License");
       if (!formData.id_front_url) return toast.error("Please upload your national ID card (front)");
       if (!formData.live_selfie_url) return toast.error("Please capture your live biometric selfie");
 
+      const resolvedType =
+         formData.storage_type === "Other"
+            ? formData.custom_storage_type.trim()
+            : formData.storage_type;
+
       setIsSubmitting(true);
       try {
          const res = await fetch("/api/proxy/vendor/onboarding/storage-kyc", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(formData),
+            body: JSON.stringify({
+               ...formData,
+               storage_type: formData.storage_type,
+               custom_storage_type: resolvedType,
+            }),
          });
 
          const data = await res.json();
@@ -319,10 +333,21 @@ export default function StorageOnboardingPage() {
                            >
                               {STORAGE_TYPES.map((t) => (
                                  <option key={t} value={t}>
-                                    {t}
+                                    {t === "Other" ? "Other (Specify)" : t}
                                  </option>
                               ))}
                            </select>
+                           {formData.storage_type === "Other" && (
+                              <input
+                                 type="text"
+                                 name="custom_storage_type"
+                                 value={formData.custom_storage_type}
+                                 onChange={handleChange}
+                                 placeholder="Specify your storage classification *"
+                                 className="mt-2 w-full px-4 py-2.5 rounded-xl border border-emerald-400 dark:border-emerald-700 bg-emerald-50/40 dark:bg-gray-950 text-sm focus:border-emerald-500 focus:outline-hidden"
+                                 required
+                              />
+                           )}
                         </div>
 
                         <div>

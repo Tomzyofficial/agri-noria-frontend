@@ -29,6 +29,14 @@ import {
 import { FaSpinner } from "react-icons/fa";
 import { toast } from "react-toastify";
 
+function getTodayDateStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function HarvestRequestModals({
   isOpen,
   type, // "logistics" | "storage"
@@ -61,7 +69,7 @@ export function HarvestRequestModals({
   const [selfDeliveryForm, setSelfDeliveryForm] = useState({
     driver_name: "",
     vehicle_plate: "",
-    dropoff_date: new Date().toISOString().split("T")[0],
+    dropoff_date: getTodayDateStr(),
     notes: "",
   });
 
@@ -87,7 +95,7 @@ export function HarvestRequestModals({
     location: "",
     available_capacity_mt: 0,
     price_per_mt_month: 1200,
-    start_date: new Date().toISOString().split("T")[0],
+    start_date: getTodayDateStr(),
     duration_days: 30,
     distance_km: null,
   });
@@ -430,6 +438,13 @@ export function HarvestRequestModals({
         return;
       }
 
+      const todayStr = getTodayDateStr();
+      if (!selectedStorage.start_date || selectedStorage.start_date < todayStr) {
+        toast.error("Intake start date cannot be in the past. Please choose today or a future date.");
+        setSubmitting(false);
+        return;
+      }
+
       const startDate = new Date(selectedStorage.start_date);
       const endDate = new Date(startDate.getTime() + selectedStorage.duration_days * 24 * 60 * 60 * 1000);
 
@@ -743,8 +758,17 @@ export function HarvestRequestModals({
                     <input
                       type="date"
                       value={selectedStorage.start_date}
-                      min={new Date().toISOString().split("T")[0]}
-                      onChange={(e) => setSelectedStorage((prev) => ({ ...prev, start_date: e.target.value }))}
+                      min={getTodayDateStr()}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const todayStr = getTodayDateStr();
+                        if (val && val < todayStr) {
+                          toast.error("Past dates cannot be selected. Please choose today or a future date.");
+                          setSelectedStorage((prev) => ({ ...prev, start_date: todayStr }));
+                          return;
+                        }
+                        setSelectedStorage((prev) => ({ ...prev, start_date: val }));
+                      }}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-xs font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       required
                     />
@@ -795,7 +819,14 @@ export function HarvestRequestModals({
                 <button
                   type="button"
                   disabled={!selectedStorage.warehouse_id}
-                  onClick={() => setStep(2)}
+                  onClick={() => {
+                    const todayStr = getTodayDateStr();
+                    if (!selectedStorage.start_date || selectedStorage.start_date < todayStr) {
+                      toast.error("Intake start date cannot be in the past. Please choose today or a future date.");
+                      return;
+                    }
+                    setStep(2);
+                  }}
                   className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-md shadow-emerald-600/20 disabled:opacity-50 cursor-pointer transition-all"
                 >
                   <span>Continue to Transportation (Step 2)</span>

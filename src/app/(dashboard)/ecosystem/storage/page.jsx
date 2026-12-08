@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Box, Boxes, Package, FileText, CheckCircle, MapPin, Camera, Navigation, AlertCircle, Eye, X, UploadCloud, Lock, Warehouse, RefreshCw, Search, ArrowUpRight, ShieldCheck, Calendar, Layers, SlidersHorizontal, Sparkles, TrendingUp, Settings, Truck, Phone } from "lucide-react";
+import { Box, Boxes, Package, FileText, CheckCircle, MapPin, Camera, Navigation, AlertCircle, Eye, X, UploadCloud, Lock, Warehouse, RefreshCw, Search, ArrowUpRight, ShieldCheck, Calendar, Layers, SlidersHorizontal, Sparkles, TrendingUp, Settings, Truck, Phone, Plus, Building2 } from "lucide-react";
 import { FaSpinner } from "react-icons/fa";
 import { toast } from "react-toastify";
 import { verifyVendorSession } from "@/actions/session";
@@ -20,7 +20,32 @@ export default function StorageDashboard() {
     expected_arrivals: 0
   });
   const [tickets, setTickets] = useState([]);
+  const [facilities, setFacilities] = useState([]);
   const [preHarvestListings, setPreHarvestListings] = useState([]);
+
+  // Add Storage Facility Modal State
+  const STORAGE_CLASSIFICATIONS = [
+    "Grain Silo Complex",
+    "Dry Bulk Commodity Warehouse",
+    "Temperature-Controlled Cold Storage",
+    "Hermetic Silo / Cocoa & Coffee Facility",
+    "Bonded Customs Agricultural Warehouse",
+    "General Ambient Produce Store",
+    "Other",
+  ];
+  const [showAddFacilityModal, setShowAddFacilityModal] = useState(false);
+  const [facilityForm, setFacilityForm] = useState({
+    listing_name: "",
+    storage_type: "Grain Silo Complex",
+    custom_storage_type: "",
+    total_capacity_mt: "",
+    price_per_mt_month: "",
+    location: "",
+    description: "",
+    image_url: "",
+  });
+  const [uploadingFacilityImg, setUploadingFacilityImg] = useState(false);
+  const [submittingFacility, setSubmittingFacility] = useState(false);
 
   // Intake Verification Modal State
   const [intakeTicket, setIntakeTicket] = useState(null);
@@ -47,14 +72,16 @@ export default function StorageDashboard() {
     let fetchedSuccessfully = false;
     try {
       if (showToast) setIsRefreshing(true);
-      const [statsRes, ticketsRes, preHarvestRes, sessRes] = await Promise.all([
+      const [statsRes, ticketsRes, facilitiesRes, preHarvestRes, sessRes] = await Promise.all([
         fetch("/api/proxy/vendor/commodity-operations/storage/dashboard"),
         fetch("/api/proxy/vendor/commodity-operations/storage/tickets"),
+        fetch("/api/proxy/vendor/commodity-operations/storage/facilities"),
         fetch("/api/proxy/pipeline/preharvest/opportunities"),
         fetch("/api/auth/session").catch(() => null)
       ]);
       const statsData = await statsRes.json().catch(() => ({}));
       const ticketsData = await ticketsRes.json().catch(() => ({}));
+      const facilitiesData = await facilitiesRes.json().catch(() => ({}));
       const preHarvestData = await preHarvestRes.json().catch(() => ({}));
 
       if (statsData.success) {
@@ -64,6 +91,9 @@ export default function StorageDashboard() {
       if (ticketsData.success) {
         setTickets(ticketsData.data);
         fetchedSuccessfully = true;
+      }
+      if (facilitiesData.success) {
+        setFacilities(facilitiesData.data || []);
       }
       if (preHarvestData.success) {
         setPreHarvestListings(preHarvestData.data);
@@ -283,6 +313,83 @@ export default function StorageDashboard() {
     }
   };
 
+  const openAddFacilityModal = () => {
+    if (!isApproved) {
+      toast.warning("Account Pending SuperAdmin Approval: Adding new storage facilities unlocks once approved.");
+      return;
+    }
+    setFacilityForm({
+      listing_name: "",
+      storage_type: "Grain Silo Complex",
+      custom_storage_type: "",
+      total_capacity_mt: "",
+      price_per_mt_month: "",
+      location: "",
+      description: "",
+      image_url: "",
+    });
+    setShowAddFacilityModal(true);
+  };
+
+  const handleFacilityImageUpload = async (file) => {
+    if (!file) return;
+    setUploadingFacilityImg(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/proxy/vendor/upload/document", { method: "POST", body: fd });
+      const json = await res.json();
+      const uploaded = json?.data?.url || json?.url || json?.secure_url;
+      if (res.ok && uploaded) {
+        setFacilityForm((prev) => ({ ...prev, image_url: uploaded }));
+        toast.success("Facility photo uploaded!");
+      } else {
+        toast.error(json?.error || "Failed to upload facility image");
+      }
+    } catch {
+      toast.error("Network error uploading facility image");
+    } finally {
+      setUploadingFacilityImg(false);
+    }
+  };
+
+  const handleCreateFacility = async (e) => {
+    e.preventDefault();
+    if (!facilityForm.listing_name.trim()) return toast.error("Please enter a facility name");
+    if (!facilityForm.location.trim()) return toast.error("Please enter facility location");
+    if (!facilityForm.total_capacity_mt || parseFloat(facilityForm.total_capacity_mt) <= 0) {
+      return toast.error("Please enter valid facility capacity in MT");
+    }
+    if (facilityForm.storage_type === "Other" && !facilityForm.custom_storage_type.trim()) {
+      return toast.error("Please specify your custom storage classification");
+    }
+
+    setSubmittingFacility(true);
+    try {
+      const res = await fetch("/api/proxy/vendor/commodity-operations/storage/facilities", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...facilityForm,
+          total_capacity_mt: parseFloat(facilityForm.total_capacity_mt),
+          price_per_mt_month: parseFloat(facilityForm.price_per_mt_month) || 0,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(data.message || "Storage facility added!");
+        setShowAddFacilityModal(false);
+        fetchData(true);
+      } else {
+        toast.error(data.error || "Failed to add storage facility");
+      }
+    } catch {
+      toast.error("Network error while adding facility");
+    } finally {
+      setSubmittingFacility(false);
+    }
+  };
+
   const isAwaitingReceiptConfirmation = (t) =>
     Boolean(
       t.logistics_ticket_id &&
@@ -373,6 +480,15 @@ export default function StorageDashboard() {
             <Calendar size={13} className="text-emerald-600" />
             <span>Availability Windows</span>
           </Link>
+
+          <button
+            type="button"
+            onClick={openAddFacilityModal}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-600/20 transition-all cursor-pointer"
+          >
+            <Plus size={14} />
+            <span>Add Storage Facility</span>
+          </button>
 
           <Link
             href="/ecosystem/storage/settings"
@@ -782,6 +898,78 @@ export default function StorageDashboard() {
         )}
       </div>
 
+      {/* My Registered Storage Facilities */}
+      <div className="bg-white/90 dark:bg-gray-900/90 rounded-3xl border border-gray-200/80 dark:border-gray-800 shadow-sm p-6 md:p-8 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-emerald-600" />
+              My Storage Facilities ({facilities.length})
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              Registered silos and commodity warehouses available for farmer &amp; cluster reservations.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openAddFacilityModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition cursor-pointer self-start sm:self-auto"
+          >
+            <Plus size={14} />
+            <span>New Storage Facility</span>
+          </button>
+        </div>
+
+        {facilities.length === 0 ? (
+          <div className="p-8 rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 text-center text-xs text-gray-500">
+            No additional facilities registered yet. Click &ldquo;Add Storage Facility&rdquo; to register another warehouse with photos.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {facilities.map((fac) => {
+              const primaryImage = Array.isArray(fac.image) ? fac.image[0] : fac.image;
+              return (
+                <div
+                  key={fac.id}
+                  className="rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/60 overflow-hidden flex flex-col"
+                >
+                  <div className="h-36 bg-emerald-950/15 dark:bg-gray-900 relative flex items-center justify-center overflow-hidden">
+                    {primaryImage ? (
+                      <img src={primaryImage} alt={fac.listing_name} className="w-full h-full object-cover" />
+                    ) : (
+                      <Warehouse className="w-10 h-10 text-emerald-600/40" />
+                    )}
+                    <span className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-600 text-white shadow">
+                      {fac.status || "active"}
+                    </span>
+                  </div>
+                  <div className="p-4 space-y-2 flex-1 flex flex-col justify-between text-xs">
+                    <div className="space-y-1">
+                      <h3 className="font-black text-sm text-gray-900 dark:text-white truncate">{fac.listing_name}</h3>
+                      <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 text-[10px] font-bold">
+                        {fac.storage_type || "Storage Warehouse"}
+                      </span>
+                      <p className="text-gray-500 dark:text-gray-400 flex items-center gap-1 pt-1 truncate" title={fac.location}>
+                        <MapPin className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span className="truncate">{fac.location}</span>
+                      </p>
+                    </div>
+                    <div className="pt-2.5 border-t border-gray-200/60 dark:border-gray-800 flex items-center justify-between">
+                      <span className="font-black text-gray-900 dark:text-white">
+                        {Number(fac.total_capacity_mt || fac.capacity || 0).toLocaleString()} MT
+                      </span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        ₦{Number(fac.price_per_mt_month || fac.price || 0).toLocaleString()} / MT / mo
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Pre-Harvest Inflow Forecast Radar */}
       <div className="bg-gradient-to-br from-emerald-950 via-teal-950 to-slate-950 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden border border-emerald-800/40">
         <div className="absolute top-0 right-0 w-80 h-80 bg-radial from-emerald-500/10 to-transparent blur-3xl pointer-events-none" />
@@ -1155,6 +1343,197 @@ export default function StorageDashboard() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Storage Facility Modal */}
+      {showAddFacilityModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between bg-emerald-50/70 dark:bg-emerald-950/30 shrink-0">
+              <div>
+                <h3 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+                  <Warehouse className="w-5 h-5 text-emerald-600" />
+                  Add New Storage Facility
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Register another certified warehouse or silo with capacity, pricing, and facility photo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddFacilityModal(false)}
+                className="p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-white rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateFacility} className="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Facility / Warehouse Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={facilityForm.listing_name}
+                    onChange={(e) => setFacilityForm((p) => ({ ...p, listing_name: e.target.value }))}
+                    placeholder="e.g. Northern Storage Annex B"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-sm focus:border-emerald-500 outline-none"
+                  />
+                </div>
+
+                <div className={facilityForm.storage_type === "Other" ? "" : "sm:col-span-2"}>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Warehouse Classification <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={facilityForm.storage_type}
+                    onChange={(e) => setFacilityForm((p) => ({ ...p, storage_type: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-sm font-semibold focus:border-emerald-500 outline-none"
+                  >
+                    {STORAGE_CLASSIFICATIONS.map((c) => (
+                      <option key={c} value={c}>
+                        {c === "Other" ? "Other (Specify)" : c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {facilityForm.storage_type === "Other" && (
+                  <div>
+                    <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                      Specify Classification <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={facilityForm.custom_storage_type}
+                      onChange={(e) => setFacilityForm((p) => ({ ...p, custom_storage_type: e.target.value }))}
+                      placeholder="e.g. Solar-Powered Dryer Hub"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-400 dark:border-emerald-700 bg-emerald-50/40 dark:bg-gray-950 text-sm focus:border-emerald-500 outline-none"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Total Capacity (MT) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="0.1"
+                    required
+                    value={facilityForm.total_capacity_mt}
+                    onChange={(e) => setFacilityForm((p) => ({ ...p, total_capacity_mt: e.target.value }))}
+                    placeholder="e.g. 2500"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-sm focus:border-emerald-500 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Monthly Rate per MT (₦)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="50"
+                    value={facilityForm.price_per_mt_month}
+                    onChange={(e) => setFacilityForm((p) => ({ ...p, price_per_mt_month: e.target.value }))}
+                    placeholder="e.g. 2300"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-sm focus:border-emerald-500 outline-none"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Physical Facility Address &amp; State <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={facilityForm.location}
+                    onChange={(e) => setFacilityForm((p) => ({ ...p, location: e.target.value }))}
+                    placeholder="e.g. Km 14 Kubwa Expressway, Abuja"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-sm focus:border-emerald-500 outline-none"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-gray-700 dark:text-gray-300 mb-1">
+                    Facility Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={facilityForm.description}
+                    onChange={(e) => setFacilityForm((p) => ({ ...p, description: e.target.value }))}
+                    placeholder="Weighbridge, aeration fans, moisture testing lab, 24/7 security..."
+                    className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-sm focus:border-emerald-500 outline-none"
+                  />
+                </div>
+
+                {/* Facility Photo Upload */}
+                <div className="sm:col-span-2 space-y-2">
+                  <label className="block font-bold text-gray-700 dark:text-gray-300">
+                    Storage Facility Image
+                  </label>
+                  {facilityForm.image_url ? (
+                    <div className="relative rounded-2xl overflow-hidden border border-emerald-400 max-h-44">
+                      <img src={facilityForm.image_url} alt="Facility Preview" className="w-full h-44 object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setFacilityForm((p) => ({ ...p, image_url: "" }))}
+                        className="absolute top-2 right-2 p-1.5 rounded-full bg-black/70 text-white hover:bg-black cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center p-5 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl cursor-pointer hover:border-emerald-500 hover:bg-emerald-50/20 transition">
+                      {uploadingFacilityImg ? (
+                        <FaSpinner className="animate-spin text-emerald-600 text-xl mb-1" />
+                      ) : (
+                        <UploadCloud className="w-7 h-7 text-emerald-600 mb-1" />
+                      )}
+                      <span className="font-bold text-sm text-gray-800 dark:text-gray-200">
+                        {uploadingFacilityImg ? "Uploading image..." : "Click to upload warehouse / silo photo"}
+                      </span>
+                      <span className="text-[11px] text-gray-400">JPEG, PNG, WEBP</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleFacilityImageUpload(e.target.files?.[0])}
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+                <button
+                  type="button"
+                  onClick={() => setShowAddFacilityModal(false)}
+                  disabled={submittingFacility}
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-xl font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingFacility || uploadingFacilityImg}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold flex items-center gap-2 shadow disabled:opacity-50 cursor-pointer"
+                >
+                  {submittingFacility && <FaSpinner className="animate-spin" />}
+                  <span>{submittingFacility ? "Saving Facility..." : "Save Storage Facility"}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
