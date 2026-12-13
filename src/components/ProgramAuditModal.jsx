@@ -123,6 +123,16 @@ async function downloadAuditPdf(audit) {
   table(["Cluster", "Region", "Supervisor", "Members", "Hectares", "Status", "Joined"],
     audit.clusters.map((x) => [x.name, x.region || "—", x.supervisor_name || "—", x.member_count, x.total_hectares, label(x.enrollment_status), fmtDate(x.joined_at)]));
 
+  section("Program Director");
+  table(["Name", "Email", "Phone", "Enrolments Reviewed", "Appointed"],
+    audit.program_director
+      ? [[audit.program_director.name || "—", audit.program_director.email || "—", audit.program_director.phone || "—", audit.program_director.enrolments_reviewed, fmtDate(audit.program_director.assigned_at)]]
+      : []);
+
+  section("Field Officers");
+  table(["Name", "Phone", "Email", "Status", "Verifications", "Last Activity", "Assigned"],
+    (audit.field_officers || []).map((x) => [x.name || "—", x.phone || "—", x.email || "—", label(x.status), x.verifications, fmtDate(x.last_activity_at), fmtDate(x.assigned_at)]));
+
   section("Input Requests");
   table(["Requester", "Package", "Value", "Funds", "Items", "Distributor", "Requested", "Delivered"],
     audit.input_requests.map((x) => [x.requester || "—", x.package_name || "—", ngn(x.value), label(x.funds_status), label(x.items_status), x.distributor_name || "—", fmtDate(x.created_at), fmtDate(x.delivered_at)]));
@@ -277,6 +287,60 @@ export default function ProgramAuditModal({ programId, programName, onClose }) {
                       </tbody>
                     </table>
                   </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-black mb-2">Program Director</h3>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500">
+                      <tr>
+                        <th className="text-left p-2">Name</th><th className="text-left p-2">Email</th><th className="text-left p-2">Phone</th>
+                        <th className="text-right p-2">Enrolments Reviewed</th><th className="text-left p-2">Appointed</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {audit.program_director ? (
+                        <tr className="border-t border-slate-100 dark:border-slate-800">
+                          <td className="p-2 font-semibold">{audit.program_director.name || "—"}</td>
+                          <td className="p-2">{audit.program_director.email || "—"}</td>
+                          <td className="p-2">{audit.program_director.phone || "—"}</td>
+                          <td className="p-2 text-right">{audit.program_director.enrolments_reviewed}</td>
+                          <td className="p-2">{fmtDate(audit.program_director.assigned_at)}</td>
+                        </tr>
+                      ) : (
+                        <tr><td colSpan={5} className="p-3 text-center text-slate-400">No Program Director appointed</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-black mb-2">Field Officers ({(audit.field_officers || []).length})</h3>
+                <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 sticky top-0">
+                      <tr>
+                        <th className="text-left p-2">Name</th><th className="text-left p-2">Contact</th><th className="text-left p-2">Status</th>
+                        <th className="text-right p-2">Verifications</th><th className="text-left p-2">Last Activity</th><th className="text-left p-2">Assigned</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(audit.field_officers || []).length === 0 && <tr><td colSpan={6} className="p-3 text-center text-slate-400">No field officers assigned</td></tr>}
+                      {(audit.field_officers || []).map((o, i) => (
+                        <tr key={i} className="border-t border-slate-100 dark:border-slate-800">
+                          <td className="p-2 font-semibold">{o.name || "—"}</td>
+                          <td className="p-2">{o.phone || o.email || "—"}</td>
+                          <td className="p-2 capitalize">{label(o.status)}</td>
+                          <td className="p-2 text-right">{o.verifications}</td>
+                          <td className="p-2">{fmtDate(o.last_activity_at)}</td>
+                          <td className="p-2">{fmtDate(o.assigned_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
 

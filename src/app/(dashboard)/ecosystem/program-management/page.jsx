@@ -2,15 +2,22 @@
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { FaSeedling, FaTasks, FaWallet, FaMapMarkedAlt } from "react-icons/fa";
-import { ShieldAlert, CheckCircle2, ArrowRight } from "lucide-react";
+import { ShieldAlert, CheckCircle2, ArrowRight, History } from "lucide-react";
+import { useState } from "react";
 import { useProgramData } from "./useProgramData";
+import ProgramAuditModal from "@/components/ProgramAuditModal";
 
 export default function ProgramManagementOverview() {
-   const { loading, clusters, stats, clusterWallet, clusterTransactions = [], pendingInputs = [], currentUser, userRole } = useProgramData();
+   const { loading, clusters, stats, clusterWallet, clusterTransactions = [], pendingInputs = [], currentUser, currentUserId, userRole, programs = [] } = useProgramData();
+   const [auditProgram, setAuditProgram] = useState(null);
 
    if (loading) return <div className="p-8 text-center animate-pulse font-bold text-gray-400">Loading Dashboard...</div>;
 
    const isSupervisor = userRole === "cluster supervisor";
+   const myId = currentUserId || currentUser?.id;
+   const directedPrograms = myId
+      ? (programs || []).filter((p) => p.program_director_id && String(p.program_director_id) === String(myId))
+      : [];
    const approvalStatus = currentUser?.approval_status || "pending_approval";
    const onboardingStatus = currentUser?.onboarding_status || "pending";
    const isApproved = approvalStatus === "approved";
@@ -210,6 +217,43 @@ export default function ProgramManagementOverview() {
                </CardContent>
             </Card>
          </div>
+
+         {/* Programme History & Audit — for the Program Director of each programme */}
+         {!isSupervisor && directedPrograms.length > 0 && (
+            <Card className="border-none shadow-xl bg-white dark:bg-gray-950 overflow-hidden">
+               <CardHeader className="bg-gray-50/50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-800">
+                  <CardTitle className="flex items-center gap-2"><History className="w-5 h-5 text-emerald-600" /> Programme History & Audit</CardTitle>
+               </CardHeader>
+               <CardContent className="p-0 divide-y divide-gray-100 dark:divide-gray-800">
+                  {directedPrograms.map((p) => (
+                     <div key={p.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                           <p className="text-sm font-black text-gray-900 dark:text-white">{p.name}</p>
+                           <p className="text-xs text-gray-500">
+                              {p.commodity || "—"} · {p.region || "—"} · <span className="capitalize">{String(p.status || "").replace(/_/g, " ")}</span>
+                              {p.created_at && <> · Created {new Date(p.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })}</>}
+                           </p>
+                        </div>
+                        <button
+                           type="button"
+                           onClick={() => setAuditProgram(p)}
+                           className="py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shrink-0"
+                        >
+                           <History size={14} /> View History & Audit
+                        </button>
+                     </div>
+                  ))}
+               </CardContent>
+            </Card>
+         )}
+
+         {auditProgram && (
+            <ProgramAuditModal
+               programId={auditProgram.id}
+               programName={auditProgram.name}
+               onClose={() => setAuditProgram(null)}
+            />
+         )}
       </div>
    );
 }
