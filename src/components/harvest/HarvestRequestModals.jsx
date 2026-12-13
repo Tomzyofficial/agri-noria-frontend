@@ -60,6 +60,7 @@ export function HarvestRequestModals({
   // Step 2: Choose Transportation Method (Platform Truck vs Self-Delivery)
   const [step, setStep] = useState(1);
   const [transportMethod, setTransportMethod] = useState("platform_truck"); // "platform_truck" | "self_delivery"
+  const [insuranceEnabled, setInsuranceEnabled] = useState(false);
 
   // Providers lists
   const [storageProviders, setStorageProviders] = useState([]);
@@ -129,6 +130,7 @@ export function HarvestRequestModals({
     setLogisticsProximityFilter("all");
     setLogisticsCapacityFilter("all");
     setZoomImage(null);
+    setInsuranceEnabled(Boolean(batch?.wants_insurance));
     
     // If opened directly for logistics (e.g. storage already reserved), go directly to Step 2
     if (type === "logistics") {
@@ -458,6 +460,7 @@ export function HarvestRequestModals({
         storage_fee: totalStorageFee,
         start_date: selectedStorage.start_date,
         end_date: endDate.toISOString().split("T")[0],
+        insurance_enabled: insuranceEnabled,
         delivery_method: transportMethod,
         driver_name: transportMethod === "self_delivery" ? (selfDeliveryForm.driver_name?.trim() || null) : null,
         vehicle_plate: transportMethod === "self_delivery" ? (selfDeliveryForm.vehicle_plate?.trim() || null) : null,
@@ -799,6 +802,22 @@ export function HarvestRequestModals({
                     ₦{totalStorageFee.toLocaleString()}
                   </span>
                 </div>
+
+                {/* Optional e-NWR Insurance Opt-In */}
+                <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200/80 dark:border-teal-800/60 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={insuranceEnabled}
+                    onChange={(e) => setInsuranceEnabled(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-teal-600 rounded cursor-pointer"
+                  />
+                  <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <strong className="font-black text-teal-900 dark:text-teal-200 block">
+                      Optional: Request Insurance Underwriting upon e-NWR Issuance
+                    </strong>
+                    Only check this if your farm or cluster wants insurers to quote coverage once this storage facility verifies intake and issues an e-NWR.
+                  </span>
+                </label>
               </div>
             </div>
 

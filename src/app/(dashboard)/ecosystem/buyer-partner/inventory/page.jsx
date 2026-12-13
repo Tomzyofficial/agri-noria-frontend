@@ -38,39 +38,7 @@ export default function InventoryPage() {
         }
         //   throw new Error("No real data available");
       } catch (err) {
-        console.error("Falling back to mock inventory:", err);
-        // Mock data fallback
-        const mockInventory = [
-          {
-            id: "INV-001",
-            name: "Premium Seeds - Corn",
-            sku: "SEED-CORN-001",
-            quantity: 450,
-            minStock: 100,
-            unitPrice: 45000,
-            location: "Warehouse A (Kano)",
-          },
-          {
-            id: "INV-002",
-            name: "Fertilizer - NPK 20:20:20",
-            sku: "FERT-NPK-001",
-            quantity: 50,
-            minStock: 100,
-            unitPrice: 65000,
-            location: "Warehouse B (Kaduna)",
-          },
-          {
-            id: "INV-003",
-            name: "Pesticide - Organic",
-            sku: "PEST-ORG-001",
-            quantity: 200,
-            minStock: 50,
-            unitPrice: 35000,
-            location: "Warehouse A (Kano)",
-          },
-        ];
-        setInventory(mockInventory);
-        setFilteredInventory(mockInventory);
+        console.error("Failed to fetch buyer inventory:", err);
       } finally {
         setLoading(false);
       }
@@ -113,7 +81,7 @@ export default function InventoryPage() {
           Inventory Management
         </h1>
         <p className="text-sm text-gray-500 font-bold uppercase tracking-widest mt-1">
-          Real-time tracking of warehouse stocks and assets
+          Real-time tracking of procured storage stocks and assets
         </p>
       </div>
 

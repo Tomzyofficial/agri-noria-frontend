@@ -1,55 +1,103 @@
 "use client";
-import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Shield, Building2, Key, Save, CheckCircle2 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+
+import { useEffect, useState } from "react";
+import { Shield, Building2, Key, Save, RefreshCw } from "lucide-react";
 import { toast } from "react-toastify";
 
 export default function InsuranceSettingsPage() {
   const [activeTab, setActiveTab] = useState("underwriting");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
   const [underwriting, setUnderwriting] = useState({
-    baseRate: "1.5",
+    baseRate: "1.8",
     maxCoverage: "500000000",
     coverFlood: true,
     coverDrought: true,
     coverPestilence: true,
     coverTransitLoss: true,
+    coverFireTheft: true,
   });
 
   const [firmProfile, setFirmProfile] = useState({
-    companyName: "Agri-Noria Syndicate Underwriters",
-    licenseNo: "NAICOM/RIC/2026/088",
-    headquarters: "Victoria Island, Lagos, Nigeria",
-    leadUnderwriter: "Adekunle Cole, ACII",
+    companyName: "",
+    licenseNo: "",
+    headquarters: "",
+    leadUnderwriter: "",
     claimsSlaDays: "3",
   });
 
   const [integrations, setIntegrations] = useState({
-    weatherApiKey: "agr_live_wt_99f24e5f9374ce",
-    satelliteWebhook: "https://api.agrinoria.eco/webhooks/sentinel2-ndvi",
-    telemetrySource: "Copernicus Sentinel-2 & CHIRPS Rainfall",
+    weatherApiKey: "",
+    satelliteWebhook: "",
+    telemetrySource: "Copernicus Sentinel-2 & Storage IoT Sensors",
   });
 
-  const handleSave = (e) => {
+  useEffect(() => {
+    const fetchSettings = async () => {
+      try {
+        const res = await fetch("/api/proxy/vendor/commodity-operations/insurance/settings", {
+          cache: "no-store",
+        });
+        const data = await res.json();
+        if (res.ok && data.success && data.data) {
+          if (data.data.underwriting) setUnderwriting(data.data.underwriting);
+          if (data.data.firmProfile) setFirmProfile(data.data.firmProfile);
+          if (data.data.integrations) setIntegrations(data.data.integrations);
+        }
+      } catch (err) {
+        console.error("Failed to fetch insurance settings:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchSettings();
+  }, []);
+
+  const handleSave = async (e) => {
     e.preventDefault();
-    toast.success("Insurance configuration updated successfully!");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/proxy/vendor/commodity-operations/insurance/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ underwriting, firmProfile, integrations }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success("Insurance underwriting settings saved!");
+      } else {
+        toast.error(data.error || "Failed to save settings");
+      }
+    } catch {
+      toast.error("Network error saving settings");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const navItems = [
-    { id: "underwriting", label: "Underwriting & Coverage", icon: <Shield className="w-4 h-4" /> },
-    { id: "profile", label: "Firm Profile & Accreditation", icon: <Building2 className="w-4 h-4" /> },
-    { id: "integrations", label: "API & Actuarial Oracles", icon: <Key className="w-4 h-4" /> },
+    { id: "underwriting", label: "Underwriting & Perils", icon: <Shield className="w-4 h-4" /> },
+    { id: "profile", label: "Firm Accreditation", icon: <Building2 className="w-4 h-4" /> },
+    { id: "integrations", label: "Risk Oracles & API", icon: <Key className="w-4 h-4" /> },
   ];
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[360px]">
+        <RefreshCw className="w-7 h-7 animate-spin text-teal-500" />
+      </div>
+    );
+  }
+
   return (
-    <div className="p-6 max-w-6xl mx-auto w-full space-y-6">
+    <div className="max-w-6xl mx-auto w-full space-y-6 animate-in fade-in duration-300">
       <div>
-        <h1 className="text-3xl font-black text-(--foreground) tracking-tight">
+        <h1 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
           Insurance Settings
         </h1>
-        <p className="text-gray-500 mt-1 font-medium">
-          Manage your insurance profile, coverage rules, and API integrations.
+        <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm font-medium">
+          Configure e-NWR underwriting parameters, NAICOM firm credentials, and risk oracles.
         </p>
       </div>
 
@@ -60,7 +108,11 @@ export default function InsuranceSettingsPage() {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${activeTab === item.id ? 'bg-white dark:bg-gray-900 shadow-sm text-(--greenish-color) border border-emerald-200/60 dark:border-emerald-800/40' : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900'}`}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
+                activeTab === item.id
+                  ? "bg-teal-600 text-white shadow-md shadow-teal-600/20"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+              }`}
             >
               {item.icon} {item.label}
             </button>
@@ -68,182 +120,220 @@ export default function InsuranceSettingsPage() {
         </div>
 
         <div className="md:col-span-8">
-          {activeTab === "underwriting" && (
-            <div className="bg-white dark:bg-(--background) rounded-2xl border p-6 shadow-sm">
-              <h2 className="text-xl font-bold mb-1">Underwriting Rules & Perils</h2>
-              <p className="text-sm text-gray-500 mb-6">
-                Configure automatic risk calculation, peril coverage, and premium parameters for the Commodity Operations pipeline.
-              </p>
-              <form onSubmit={handleSave} className="space-y-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
+            {activeTab === "underwriting" && (
+              <form onSubmit={handleSave} className="space-y-5">
+                <div>
+                  <h2 className="text-xl font-black text-slate-900 dark:text-white">
+                    Underwriting Rules &amp; Perils
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Default premium rates and peril coverage defaults for e-NWR commodity quotes.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div>
+                    <label className="block font-black uppercase text-slate-500 mb-1">
+                      Base Premium Rate (%)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={underwriting.baseRate || ""}
+                      onChange={(e) => setUnderwriting({ ...underwriting, baseRate: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-black uppercase text-slate-500 mb-1">
+                      Max Coverage per e-NWR (₦)
+                    </label>
+                    <input
+                      type="text"
+                      value={underwriting.maxCoverage || ""}
+                      onChange={(e) => setUnderwriting({ ...underwriting, maxCoverage: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-xs font-black uppercase text-slate-500 mb-3">
+                    Covered Perils &amp; Risks
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {[
+                      { key: "coverFireTheft", label: "Fire, Explosion & Theft" },
+                      { key: "coverFlood", label: "Flood & Water Ingress" },
+                      { key: "coverDrought", label: "Moisture & Spoilage Loss" },
+                      { key: "coverPestilence", label: "Pest & Infestation" },
+                      { key: "coverTransitLoss", label: "Haulage & Transit Cover" },
+                    ].map((p) => (
+                      <label
+                        key={p.key}
+                        className="flex items-center gap-2.5 p-3 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(underwriting[p.key])}
+                          onChange={(e) =>
+                            setUnderwriting({ ...underwriting, [p.key]: e.target.checked })
+                          }
+                          className="w-4 h-4 accent-teal-600 rounded"
+                        />
+                        <span className="font-bold text-slate-700 dark:text-slate-200">{p.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-500 text-white px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{saving ? "Saving..." : "Save Underwriting Rules"}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {activeTab === "profile" && (
+              <form onSubmit={handleSave} className="space-y-4 text-xs">
+                <div>
+                  <h2 className="text-xl font-black text-slate-900 dark:text-white">
+                    Firm Profile &amp; NAICOM Accreditation
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Official underwriting firm credentials displayed on issued e-NWR policy certificates.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block font-black uppercase text-slate-500 mb-1">
+                    Underwriting Firm Name
+                  </label>
+                  <input
+                    type="text"
+                    value={firmProfile.companyName || ""}
+                    onChange={(e) => setFirmProfile({ ...firmProfile, companyName: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
+                  />
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold uppercase text-gray-500 mb-1">Base Premium Rate (%)</label>
-                    <input 
-                      type="number" 
-                      step="0.1" 
-                      value={underwriting.baseRate} 
-                      onChange={e => setUnderwriting({...underwriting, baseRate: e.target.value})} 
-                      className="w-full border rounded-xl p-3 bg-gray-50 dark:bg-gray-800 text-sm font-semibold" 
+                    <label className="block font-black uppercase text-slate-500 mb-1">
+                      NAICOM Regulatory License
+                    </label>
+                    <input
+                      type="text"
+                      value={firmProfile.licenseNo || ""}
+                      onChange={(e) => setFirmProfile({ ...firmProfile, licenseNo: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold uppercase text-gray-500 mb-1">Max Coverage per Batch (₦)</label>
-                    <input 
-                      type="text" 
-                      value={underwriting.maxCoverage} 
-                      onChange={e => setUnderwriting({...underwriting, maxCoverage: e.target.value})} 
-                      className="w-full border rounded-xl p-3 bg-gray-50 dark:bg-gray-800 text-sm font-semibold" 
+                    <label className="block font-black uppercase text-slate-500 mb-1">
+                      Claims Settlement SLA (Days)
+                    </label>
+                    <input
+                      type="number"
+                      value={firmProfile.claimsSlaDays || "3"}
+                      onChange={(e) => setFirmProfile({ ...firmProfile, claimsSlaDays: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>
 
-                <div className="pt-2">
-                  <p className="text-xs font-bold uppercase text-gray-500 mb-3">Covered Perils & Risks</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="flex items-center gap-2 p-3 border rounded-xl cursor-pointer hover:bg-gray-50/50 dark:hover:bg-gray-800/40">
-                      <input 
-                        type="checkbox" 
-                        checked={underwriting.coverFlood} 
-                        onChange={e => setUnderwriting({...underwriting, coverFlood: e.target.checked})} 
-                        className="w-4 h-4 accent-emerald-600 rounded" 
-                      />
-                      <span className="text-xs font-semibold">Flood & Inundation</span>
-                    </label>
-                    <label className="flex items-center gap-2 p-3 border rounded-xl cursor-pointer hover:bg-gray-50/50 dark:hover:bg-gray-800/40">
-                      <input 
-                        type="checkbox" 
-                        checked={underwriting.coverDrought} 
-                        onChange={e => setUnderwriting({...underwriting, coverDrought: e.target.checked})} 
-                        className="w-4 h-4 accent-emerald-600 rounded" 
-                      />
-                      <span className="text-xs font-semibold">Drought & Crop Desiccation</span>
-                    </label>
-                    <label className="flex items-center gap-2 p-3 border rounded-xl cursor-pointer hover:bg-gray-50/50 dark:hover:bg-gray-800/40">
-                      <input 
-                        type="checkbox" 
-                        checked={underwriting.coverPestilence} 
-                        onChange={e => setUnderwriting({...underwriting, coverPestilence: e.target.checked})} 
-                        className="w-4 h-4 accent-emerald-600 rounded" 
-                      />
-                      <span className="text-xs font-semibold">Locust & Pest Infestation</span>
-                    </label>
-                    <label className="flex items-center gap-2 p-3 border rounded-xl cursor-pointer hover:bg-gray-50/50 dark:hover:bg-gray-800/40">
-                      <input 
-                        type="checkbox" 
-                        checked={underwriting.coverTransitLoss} 
-                        onChange={e => setUnderwriting({...underwriting, coverTransitLoss: e.target.checked})} 
-                        className="w-4 h-4 accent-emerald-600 rounded" 
-                      />
-                      <span className="text-xs font-semibold">Haulage & Transit Collision</span>
-                    </label>
-                  </div>
+                <div>
+                  <label className="block font-black uppercase text-slate-500 mb-1">
+                    Principal Underwriting Lead
+                  </label>
+                  <input
+                    type="text"
+                    value={firmProfile.leadUnderwriter || ""}
+                    onChange={(e) => setFirmProfile({ ...firmProfile, leadUnderwriter: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
+                  />
                 </div>
 
-                <div className="pt-4 flex justify-end">
-                  <button type="submit" className="bg-(--greenish-color) text-white px-6 py-2.5 rounded-xl font-bold hover:bg-green-700 transition">
-                    Save Underwriting Rules
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-500 text-white px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{saving ? "Saving..." : "Save Firm Profile"}</span>
                   </button>
                 </div>
               </form>
-            </div>
-          )}
+            )}
 
-          {activeTab === "profile" && (
-            <div className="bg-white dark:bg-(--background) rounded-2xl border p-6 shadow-sm">
-              <h2 className="text-xl font-bold mb-1">Firm Profile & NAICOM Accreditation</h2>
-              <p className="text-sm text-gray-500 mb-6">
-                Official insurance syndicate credentials, regulatory license and claims settlement SLA.
-              </p>
-              <form onSubmit={handleSave} className="space-y-4">
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold uppercase text-gray-500">Underwriting Firm Name</label>
-                  <input 
-                    type="text" 
-                    value={firmProfile.companyName} 
-                    onChange={e => setFirmProfile({...firmProfile, companyName: e.target.value})} 
-                    className="w-full border rounded-xl p-3 bg-gray-50 dark:bg-gray-800 text-sm font-semibold" 
+            {activeTab === "integrations" && (
+              <form onSubmit={handleSave} className="space-y-4 text-xs">
+                <div>
+                  <h2 className="text-xl font-black text-slate-900 dark:text-white">
+                    Risk Oracles &amp; Storage Telemetry Feeds
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Connect weather index keys and satellite/storage webhook feeds.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block font-black uppercase text-slate-500 mb-1">
+                    Actuarial Weather Telemetry Key
+                  </label>
+                  <input
+                    type="password"
+                    value={integrations.weatherApiKey || ""}
+                    onChange={(e) => setIntegrations({ ...integrations, weatherApiKey: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 font-mono text-slate-900 dark:text-white"
                   />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-gray-500 mb-1">NAICOM Regulatory License</label>
-                    <input 
-                      type="text" 
-                      value={firmProfile.licenseNo} 
-                      onChange={e => setFirmProfile({...firmProfile, licenseNo: e.target.value})} 
-                      className="w-full border rounded-xl p-3 bg-gray-50 dark:bg-gray-800 text-sm font-semibold" 
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-gray-500 mb-1">Claims Settlement SLA (Days)</label>
-                    <input 
-                      type="number" 
-                      value={firmProfile.claimsSlaDays} 
-                      onChange={e => setFirmProfile({...firmProfile, claimsSlaDays: e.target.value})} 
-                      className="w-full border rounded-xl p-3 bg-gray-50 dark:bg-gray-800 text-sm font-semibold" 
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold uppercase text-gray-500">Principal Underwriting Lead</label>
-                  <input 
-                    type="text" 
-                    value={firmProfile.leadUnderwriter} 
-                    onChange={e => setFirmProfile({...firmProfile, leadUnderwriter: e.target.value})} 
-                    className="w-full border rounded-xl p-3 bg-gray-50 dark:bg-gray-800 text-sm font-semibold" 
+
+                <div>
+                  <label className="block font-black uppercase text-slate-500 mb-1">
+                    Satellite &amp; Storage Telemetry Webhook
+                  </label>
+                  <input
+                    type="url"
+                    value={integrations.satelliteWebhook || ""}
+                    onChange={(e) => setIntegrations({ ...integrations, satelliteWebhook: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
                   />
                 </div>
-                <div className="pt-4 flex justify-end">
-                  <button type="submit" className="bg-(--greenish-color) text-white px-6 py-2.5 rounded-xl font-bold hover:bg-green-700 transition">
-                    Save Firm Profile
+
+                <div>
+                  <label className="block font-black uppercase text-slate-500 mb-1">
+                    Primary Environmental Oracle
+                  </label>
+                  <input
+                    type="text"
+                    value={integrations.telemetrySource || ""}
+                    onChange={(e) => setIntegrations({ ...integrations, telemetrySource: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div className="pt-2 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-500 text-white px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{saving ? "Saving..." : "Save API Integrations"}</span>
                   </button>
                 </div>
               </form>
-            </div>
-          )}
-
-          {activeTab === "integrations" && (
-            <div className="bg-white dark:bg-(--background) rounded-2xl border p-6 shadow-sm">
-              <h2 className="text-xl font-bold mb-1">API & Actuarial Oracles</h2>
-              <p className="text-sm text-gray-500 mb-6">
-                Connect external satellite weather feeds, sensor grids, and automated claims payout triggers.
-              </p>
-              <form onSubmit={handleSave} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-gray-500 mb-1">Actuarial Weather Telemetry Key</label>
-                  <input 
-                    type="password" 
-                    value={integrations.weatherApiKey} 
-                    onChange={e => setIntegrations({...integrations, weatherApiKey: e.target.value})} 
-                    className="w-full border rounded-xl p-3 bg-gray-50 dark:bg-gray-800 text-sm font-semibold font-mono" 
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-gray-500 mb-1">NDVI Satellite Ingest Webhook</label>
-                  <input 
-                    type="url" 
-                    value={integrations.satelliteWebhook} 
-                    onChange={e => setIntegrations({...integrations, satelliteWebhook: e.target.value})} 
-                    className="w-full border rounded-xl p-3 bg-gray-50 dark:bg-gray-800 text-sm font-semibold" 
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-gray-500 mb-1">Primary Environmental Oracle</label>
-                  <input 
-                    type="text" 
-                    value={integrations.telemetrySource} 
-                    onChange={e => setIntegrations({...integrations, telemetrySource: e.target.value})} 
-                    className="w-full border rounded-xl p-3 bg-gray-50 dark:bg-gray-800 text-sm font-semibold" 
-                  />
-                </div>
-                <div className="pt-4 flex justify-end">
-                  <button type="submit" className="bg-(--greenish-color) text-white px-6 py-2.5 rounded-xl font-bold hover:bg-green-700 transition">
-                    Save API Integrations
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>

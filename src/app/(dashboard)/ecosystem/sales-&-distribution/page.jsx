@@ -48,7 +48,6 @@ export default function SalesDistributionDashboard() {
   const [statusFilter, setStatusFilter] = useState("all");
 
   // Modal management states
-  const [showWarehouseModal, setShowWarehouseModal] = useState(false);
   const [showOrderModal, setShowOrderModal] = useState(false);
 
   // Logistics & Fleet Assignment Modal State
@@ -57,7 +56,7 @@ export default function SalesDistributionDashboard() {
   const [loadingProviders, setLoadingProviders] = useState(false);
   const [selectedProviderId, setSelectedProviderId] = useState("");
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
-  const [assignPickupLocation, setAssignPickupLocation] = useState("Central Ecosystem Warehouse");
+  const [assignPickupLocation, setAssignPickupLocation] = useState("Registered Storage Facility");
   const [assignHaulageFee, setAssignHaulageFee] = useState("0");
   const [submittingAssign, setSubmittingAssign] = useState(false);
 
@@ -65,14 +64,6 @@ export default function SalesDistributionDashboard() {
   const [traceModalState, setTraceModalState] = useState({ order: null, initialTarget: "auto" });
 
   // Forms states
-  const [warehouseForm, setWarehouseForm] = useState({
-    commodity: "Maize",
-    quantity: "",
-    measuring_scale: "Tons",
-    price_per_unit: "",
-    warehouse_name: "",
-  });
-
   const [orderForm, setOrderForm] = useState({
     product_name: "Maize Grade A",
     quantity: "",
@@ -80,7 +71,6 @@ export default function SalesDistributionDashboard() {
     delivery_address: "",
   });
 
-  const [submittingWarehouse, setSubmittingWarehouse] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
   const fetchStats = async () => {
@@ -156,102 +146,15 @@ export default function SalesDistributionDashboard() {
     fetchForwardContracts();
   }, []);
 
-  const handleWarehouseSubmit = async (e) => {
-    e.preventDefault();
-    if (
-      !warehouseForm.quantity ||
-      !warehouseForm.warehouse_name ||
-      !warehouseForm.price_per_unit
-    ) {
-      return toast.error("Please fill in all fields");
-    }
-    setSubmittingWarehouse(true);
-    try {
-      const res = await fetch("/api/proxy/pipeline/warehouse/inventory", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(warehouseForm),
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast.success("Warehouse intake recorded successfully!");
-        setShowWarehouseModal(false);
-        setWarehouseForm({
-          commodity: "Maize",
-          quantity: "",
-          measuring_scale: "Tons",
-          price_per_unit: "",
-          warehouse_name: "",
-        });
-        fetchStats();
-      } else {
-        toast.error(data.error || "Failed to record intake");
-      }
-    } catch (err) {
-      toast.error("Network error");
-    } finally {
-      setSubmittingWarehouse(false);
-    }
-  };
-
-  const handleOrderSubmit = async (e) => {
-    e.preventDefault();
-    if (
-      !orderForm.quantity ||
-      !orderForm.price_per_unit ||
-      !orderForm.delivery_address
-    ) {
-      return toast.error("Please fill in all fields");
-    }
-    setSubmittingOrder(true);
-    try {
-      const payload = {
-        items: [
-          {
-            product_id: "00000000-0000-0000-0000-000000000000",
-            product_name: orderForm.product_name,
-            quantity: parseInt(orderForm.quantity),
-            price_per_unit: parseFloat(orderForm.price_per_unit),
-          },
-        ],
-        total_amount:
-          parseInt(orderForm.quantity) * parseFloat(orderForm.price_per_unit),
-        delivery_address: orderForm.delivery_address,
-        status: "paid",
-        escrow_status: "held",
-      };
-
-      const res = await fetch("/api/proxy/pipeline/buyer-orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast.success("Manual Ecosystem Order created successfully!");
-        setShowOrderModal(false);
-        setOrderForm({
-          product_name: "Maize Grade A",
-          quantity: "",
-          price_per_unit: "",
-          delivery_address: "",
-        });
-        fetchEcosystemOrders();
-      } else {
-        toast.error(data.error || "Failed to create order");
-      }
-    } catch (err) {
-      toast.error("Network error");
-    } finally {
-      setSubmittingOrder(false);
-    }
-  };
-
   const openAssignModal = async (order) => {
     setAssignModalOrder(order);
     setSelectedProviderId(order.distributor_id ? String(order.distributor_id) : "");
     setSelectedVehicleId(order.vehicle_id ? String(order.vehicle_id) : "");
-    setAssignPickupLocation(order.pickup_location || "Central Ecosystem Warehouse");
+    const firstItemStorage =
+      order.items?.[0]?.storage_name && order.items?.[0]?.storage_location
+        ? `${order.items[0].storage_name} (${order.items[0].storage_location})`
+        : order.items?.[0]?.storage_name || "";
+    setAssignPickupLocation(order.pickup_location || firstItemStorage || "Registered Storage Facility");
     setAssignHaulageFee(order.logistics_fee != null ? String(order.logistics_fee) : "0");
     setLoadingProviders(true);
     try {
@@ -484,20 +387,19 @@ export default function SalesDistributionDashboard() {
               Sales & <span className="text-blue-400">Distribution</span> Hub
             </h1>
             <p className="text-slate-400 text-sm max-w-2xl leading-relaxed">
-              Platform logistics dispatch, physical warehouse silos, and buyer orders
+              Platform logistics dispatch, registered storage e-NWR inventory, and buyer orders
               secured in guaranteed escrow.
             </p>
           </div>
 
           {/* Quick Action Buttons */}
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Button
-              onClick={() => setShowWarehouseModal(true)}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-5 py-3 rounded-2xl shadow-lg shadow-amber-500/20 transition-all text-xs flex items-center gap-2 uppercase tracking-wider"
-            >
-              <FaBoxOpen className="w-4 h-4" />
-              <span>Record Intake</span>
-            </Button>
+            <Link href="/ecosystem/sales-&-distribution/warehouse">
+              <Button className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-5 py-3 rounded-2xl shadow-lg shadow-amber-500/20 transition-all text-xs flex items-center gap-2 uppercase tracking-wider">
+                <FaWarehouse className="w-4 h-4" />
+                <span>Storage &amp; Listings</span>
+              </Button>
+            </Link>
             <Button
               onClick={() => setShowOrderModal(true)}
               className="bg-blue-600 hover:bg-blue-500 text-white font-black px-5 py-3 rounded-2xl shadow-lg shadow-blue-600/25 transition-all text-xs flex items-center gap-2 uppercase tracking-wider"
@@ -548,7 +450,7 @@ export default function SalesDistributionDashboard() {
         />
 
         <ModernStatCard
-          title="Warehouse Stock"
+          title="Listed Storage Stock"
           value={
             loading
               ? "..."
@@ -557,13 +459,13 @@ export default function SalesDistributionDashboard() {
                   maximumFractionDigits: 2,
                 })} T`
           }
-          badge="Grain Reserves"
+          badge={`${stats.registeredStoragesCount || 0} Storages`}
           icon={<FaWarehouse className="w-5 h-5" />}
           gradient="from-amber-500/20 to-amber-600/5"
           borderColor="border-amber-500/30"
           iconBg="bg-amber-500/20 text-amber-400 border border-amber-500/30"
           link="/ecosystem/sales-&-distribution/warehouse"
-          subtitle="Physical aggregation stored in certified silos"
+          subtitle="Verified e-NWR produce listed from registered storages"
         />
 
         <ModernStatCard
@@ -1143,151 +1045,6 @@ export default function SalesDistributionDashboard() {
           </div>
         )}
       </div>
-
-      {/* WAREHOUSE INTAKE MODAL */}
-      {showWarehouseModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-slate-800 shadow-2xl space-y-5 text-white animate-in zoom-in-95 duration-200">
-            <div className="flex justify-between items-center pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  <FaBoxOpen className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-black tracking-tight">
-                    Record Warehouse Intake
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Deposit grain supplies into physical inventory silos.
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowWarehouseModal(false)}
-                className="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleWarehouseSubmit} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Commodity / Crop Type
-                </label>
-                <select
-                  value={warehouseForm.commodity}
-                  onChange={(e) =>
-                    setWarehouseForm({ ...warehouseForm, commodity: e.target.value })
-                  }
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
-                >
-                  <option value="Maize">Maize</option>
-                  <option value="Rice">Rice</option>
-                  <option value="Soybean">Soybean</option>
-                  <option value="Sorghum">Sorghum</option>
-                  <option value="Cocoa">Cocoa</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-2 space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                    Quantity
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="e.g. 50"
-                    value={warehouseForm.quantity}
-                    onChange={(e) =>
-                      setWarehouseForm({ ...warehouseForm, quantity: e.target.value })
-                    }
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
-                    required
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                    Scale Unit
-                  </label>
-                  <select
-                    value={warehouseForm.measuring_scale}
-                    onChange={(e) =>
-                      setWarehouseForm({
-                        ...warehouseForm,
-                        measuring_scale: e.target.value,
-                      })
-                    }
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-3 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
-                  >
-                    <option value="Tons">Tons</option>
-                    <option value="Kg">Kg</option>
-                    <option value="g">g</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Price Per Unit (₦)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  placeholder="e.g. 450000"
-                  value={warehouseForm.price_per_unit}
-                  onChange={(e) =>
-                    setWarehouseForm({
-                      ...warehouseForm,
-                      price_per_unit: e.target.value,
-                    })
-                  }
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Warehouse Depot Name / Location
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Noria Northern Hub (Kano Silo 2)"
-                  value={warehouseForm.warehouse_name}
-                  onChange={(e) =>
-                    setWarehouseForm({
-                      ...warehouseForm,
-                      warehouse_name: e.target.value,
-                    })
-                  }
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
-                  required
-                />
-              </div>
-
-              <div className="flex gap-3 pt-3">
-                <Button
-                  type="button"
-                  onClick={() => setShowWarehouseModal(false)}
-                  variant="ghost"
-                  className="flex-1 bg-slate-800 hover:bg-slate-750 text-slate-300 font-bold py-3 rounded-xl text-xs"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={submittingWarehouse}
-                  className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl text-xs uppercase tracking-wider"
-                >
-                  {submittingWarehouse ? "Saving..." : "Record Stock"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* MANUAL DIRECT ORDER MODAL */}
       {showOrderModal && (

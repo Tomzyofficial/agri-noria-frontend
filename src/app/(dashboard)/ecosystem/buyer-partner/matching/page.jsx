@@ -1,7 +1,7 @@
 "use client";
 import { useState, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/Card";
-import { FaSearch, FaFilter, FaShoppingCart, FaTimes, FaMinus, FaPlus, FaBoxOpen, FaWarehouse, FaLeaf } from "react-icons/fa";
+import { FaSearch, FaShoppingCart, FaTimes, FaMinus, FaPlus, FaBoxOpen, FaWarehouse, FaLeaf, FaShieldAlt, FaMapMarkerAlt } from "react-icons/fa";
 import { useBuyerData } from "../useBuyerData";
 import { toast } from "react-toastify";
 
@@ -14,25 +14,44 @@ const produceIcons = {
 };
 
 export default function MarketMatchingPage() {
-   const { loading, buyerMatches, preHarvestOpportunities, createForwardContract, placeOrder } = useBuyerData();
+   const { loading, buyerMatches, preHarvestOpportunities, createForwardContract, placeOrder, refreshData } = useBuyerData();
    const [activeTab, setActiveTab] = useState("inventory");
    const [searchTerm, setSearchTerm] = useState("");
+   const [selectedStorageFilter, setSelectedStorageFilter] = useState("all");
    const [cart, setCart] = useState([]);
    const [showCart, setShowCart] = useState(false);
    const [isOrdering, setIsOrdering] = useState(false);
    const [deliveryAddress, setDeliveryAddress] = useState("");
 
-   // Filter produce based on search
+   const storageOptions = useMemo(() => {
+      const names = new Set();
+      buyerMatches.forEach((item) => {
+         const name = item.storage_name || item.warehouse_name;
+         if (name) names.add(name);
+      });
+      return Array.from(names);
+   }, [buyerMatches]);
+
+   // Filter produce based on search & storage
    const filteredProduce = useMemo(() => {
       const sourceList = activeTab === "inventory" ? buyerMatches : preHarvestOpportunities;
-      if (!searchTerm) return sourceList;
-      const term = searchTerm.toLowerCase();
-      return sourceList.filter(item =>
-         item.commodity?.toLowerCase().includes(term) ||
-         item.warehouse_name?.toLowerCase().includes(term) ||
-         item.supervisor_name?.toLowerCase().includes(term)
-      );
-   }, [buyerMatches, preHarvestOpportunities, activeTab, searchTerm]);
+      return sourceList.filter(item => {
+         if (activeTab === "inventory" && selectedStorageFilter !== "all") {
+            const name = item.storage_name || item.warehouse_name || "";
+            if (name !== selectedStorageFilter) return false;
+         }
+         if (!searchTerm) return true;
+         const term = searchTerm.toLowerCase();
+         return (
+            item.commodity?.toLowerCase().includes(term) ||
+            item.storage_name?.toLowerCase().includes(term) ||
+            item.warehouse_name?.toLowerCase().includes(term) ||
+            item.storage_location?.toLowerCase().includes(term) ||
+            item.nwr_number?.toLowerCase().includes(term) ||
+            item.supervisor_name?.toLowerCase().includes(term)
+         );
+      });
+   }, [buyerMatches, preHarvestOpportunities, activeTab, searchTerm, selectedStorageFilter]);
 
    // Cart helpers
    const addToCart = (item, quantity) => {
@@ -82,17 +101,25 @@ export default function MarketMatchingPage() {
 
       setIsOrdering(true);
       try {
-         // Map cart items to the exact field names the backend expects
+         // Map cart items to backend fields including storage facility provenance
          const orderItems = cart.map(item => ({
             product_id: item.id,
             product_name: item.commodity,
             quantity: item.selectedQty,
-            price_per_unit: parseFloat(item.price_per_unit)
+            price_per_unit: parseFloat(item.price_per_unit),
+            facility_id: item.facility_id || null,
+            storage_name: item.storage_name || item.warehouse_name || null,
+            storage_location: item.storage_location || null,
+            nwr_number: item.nwr_number || null,
+            batch_id: item.batch_id || null,
          }));
-         await placeOrder(orderItems, cartTotal, deliveryAddress);
-         setCart([]);
-         setShowCart(false);
-         setDeliveryAddress("");
+         const created = await placeOrder(orderItems, cartTotal, deliveryAddress);
+         if (created) {
+            setCart([]);
+            setShowCart(false);
+            setDeliveryAddress("");
+            refreshData();
+         }
       } finally {
          setIsOrdering(false);
       }
@@ -118,7 +145,7 @@ export default function MarketMatchingPage() {
                   Produce <span className="text-indigo-600">Marketplace</span>
                </h1>
                <p className="text-sm text-gray-500 font-bold uppercase tracking-widest mt-1">
-                  Fresh from verified warehouses • Order what you need
+                  Fresh from verified storage facilities • Certified e-NWR produce
                </p>
             </div>
 
@@ -137,21 +164,30 @@ export default function MarketMatchingPage() {
             </button>
          </div>
 
-         {/* Search Bar */}
-         <div className="flex gap-4 p-4 bg-white dark:bg-gray-950 rounded-3xl border border-gray-100 dark:border-gray-900 shadow-xl">
+         {/* Search & Storage Filter Bar */}
+         <div className="flex flex-col sm:flex-row gap-4 p-4 bg-white dark:bg-gray-950 rounded-3xl border border-gray-100 dark:border-gray-900 shadow-xl">
             <div className="flex-grow relative">
                <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" />
                <input
                   type="text"
-                  placeholder={activeTab === "inventory" ? "Search produce... e.g. Rice, Maize, Tomato" : "Search pre-harvest... e.g. Rice, Maize"}
+                  placeholder={activeTab === "inventory" ? "Search produce, e-NWR #, or storage facility..." : "Search pre-harvest... e.g. Rice, Maize"}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full bg-gray-50 dark:bg-gray-900 border-none pl-12 pr-4 py-4 rounded-2xl font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
                />
             </div>
-            <button className="px-6 py-4 bg-gray-100 dark:bg-gray-900 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:bg-gray-200 transition-colors">
-               <FaFilter /> Filters
-            </button>
+            {activeTab === "inventory" && (
+               <select
+                  value={selectedStorageFilter}
+                  onChange={(e) => setSelectedStorageFilter(e.target.value)}
+                  className="px-5 py-4 bg-gray-100 dark:bg-gray-900 rounded-2xl font-black text-xs uppercase tracking-wider focus:ring-2 focus:ring-indigo-500 outline-none"
+               >
+                  <option value="all">All Storage Facilities</option>
+                  {storageOptions.map((stName) => (
+                     <option key={stName} value={stName}>{stName}</option>
+                  ))}
+               </select>
+            )}
          </div>
 
          {/* Tabs */}
@@ -186,7 +222,7 @@ export default function MarketMatchingPage() {
             <div className="text-center py-24 bg-white dark:bg-gray-950 rounded-[3rem] border-2 border-dashed border-gray-100 dark:border-gray-800 shadow-xl">
                <FaBoxOpen className="text-6xl text-gray-200 mx-auto mb-6" />
                <h3 className="text-xl font-black text-gray-300 uppercase tracking-widest">No Produce Available</h3>
-               <p className="text-sm text-gray-400 mt-2">Check back soon — warehouses are restocking.</p>
+               <p className="text-sm text-gray-400 mt-2">Check back soon — registered storage facilities are updating listings.</p>
             </div>
          )}
 
@@ -231,7 +267,7 @@ export default function MarketMatchingPage() {
                                     <div>
                                        <h4 className="font-black text-sm">{item.commodity}</h4>
                                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">
-                                          {item.warehouse_name}
+                                          {item.storage_name || item.warehouse_name}
                                        </p>
                                     </div>
                                  </div>
@@ -358,10 +394,41 @@ function ProductCard({ item, onAddToCart, cartItems }) {
          <CardContent className="p-6 space-y-5">
             {/* Product Info */}
             <div>
-               <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">{item.commodity}</h3>
+               <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                     {item.commodity}
+                     {item.variety ? <span className="text-xs font-semibold text-gray-400 ml-1.5">• {item.variety}</span> : null}
+                  </h3>
+                  {item.is_insured && (
+                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[9px] font-black uppercase">
+                        <FaShieldAlt /> Insured e-NWR
+                     </span>
+                  )}
+               </div>
                <div className="flex items-center gap-2 mt-2">
-                  <FaWarehouse className="text-gray-300 text-xs" />
-                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{item.warehouse_name || 'AgriNoria Hub'}</span>
+                  <FaWarehouse className="text-indigo-500 text-xs shrink-0" />
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate">
+                     {item.storage_name || item.warehouse_name || 'Verified Storage Facility'}
+                  </span>
+               </div>
+               {(item.storage_location || item.storage_state) && (
+                  <div className="flex items-center gap-2 mt-1">
+                     <FaMapMarkerAlt className="text-gray-400 text-[10px] shrink-0" />
+                     <span className="text-[10px] font-bold text-gray-400 truncate">
+                        {item.storage_location || item.storage_state}
+                        {item.storage_type ? ` • ${item.storage_type}` : ''}
+                     </span>
+                  </div>
+               )}
+               <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                  {item.nwr_number && (
+                     <span className="font-mono text-[9px] font-black px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
+                        e-NWR: {item.nwr_number}
+                     </span>
+                  )}
+                  <span className="text-[9px] font-black px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                     {item.grade || 'Grade A'}{item.moisture_pct ? ` • ${item.moisture_pct}% Moisture` : ''}
+                  </span>
                </div>
             </div>
 

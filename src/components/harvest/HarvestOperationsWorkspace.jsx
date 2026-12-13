@@ -100,8 +100,8 @@ const PIPELINE_STEPS = [
   { key: "declared", label: "Harvest Declared" },
   { key: "storage", label: "Storage Reserved" },
   { key: "logistics", label: "Logistics Dispatched" },
-  { key: "stored", label: "Warehouse Intake & NWR" },
-  { key: "insured", label: "Insured & Market Ready" },
+  { key: "stored", label: "Storage Intake & e-NWR" },
+  { key: "insured", label: "Insured (Optional)" },
 ];
 
 function getBatchStepIndex(batch) {
@@ -178,6 +178,15 @@ export default function HarvestOperationsWorkspace({
 
   // Request modal state (Storage / Logistics)
   const [requestModal, setRequestModal] = useState({ isOpen: false, type: "", batch: null });
+
+  // Insurance Claim Modal State
+  const [claimModalBatch, setClaimModalBatch] = useState(null);
+  const [claimForm, setClaimForm] = useState({
+    incident_type: "Storage Spoilage / Moisture Damage",
+    claimed_amount: "",
+    description: "",
+  });
+  const [submittingClaim, setSubmittingClaim] = useState(false);
 
   const originRecord = isClusterMode ? selectedCluster || currentUser : profile;
 
@@ -279,6 +288,7 @@ export default function HarvestOperationsWorkspace({
     harvest_date: new Date().toISOString().split("T")[0],
     evidence_photo_url: "",
     notes: "",
+    wants_insurance: false,
   });
 
   const [produces, setProduces] = useState([createDefaultProduceItem()]);
@@ -704,6 +714,7 @@ export default function HarvestOperationsWorkspace({
         evidence_photo_url: p.evidence_photo_url || null,
         notes: p.notes || p.landmark_note || null,
         harvest_date: p.harvest_date,
+        wants_insurance: Boolean(p.wants_insurance),
       }));
 
       const requestBody = isClusterMode
@@ -758,6 +769,78 @@ export default function HarvestOperationsWorkspace({
       }
     } catch {
       toast.error("Failed to accept insurance");
+    }
+  };
+
+  const declineInsuranceQuote = async (policy_id) => {
+    try {
+      const res = await fetch("/api/proxy/vendor/commodity-operations/insurance/decline", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ policy_id }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.info("Quote declined");
+        fetchBatches(true);
+      } else {
+        toast.error(data.error || "Failed to decline quote");
+      }
+    } catch {
+      toast.error("Network error declining quote");
+    }
+  };
+
+  const toggleInsuranceRequest = async (batchId, enabled) => {
+    try {
+      const res = await fetch(`/api/proxy/vendor/commodity-operations/harvest/${batchId}/request-insurance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(data.message || (enabled ? "Insurance requested" : "Insurance request cancelled"));
+        fetchBatches(true);
+      } else {
+        toast.error(data.error || "Failed to update insurance request");
+      }
+    } catch {
+      toast.error("Network error updating insurance preference");
+    }
+  };
+
+  const handleFileClaim = async (e) => {
+    e.preventDefault();
+    if (!claimModalBatch?.policy_id) return;
+    if (!claimForm.claimed_amount || parseFloat(claimForm.claimed_amount) <= 0) {
+      return toast.error("Please enter a valid claimed amount");
+    }
+    setSubmittingClaim(true);
+    try {
+      const res = await fetch("/api/proxy/vendor/commodity-operations/insurance/claims", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          policy_id: claimModalBatch.policy_id,
+          incident_type: claimForm.incident_type,
+          claimed_amount: parseFloat(claimForm.claimed_amount),
+          description: claimForm.description,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success("Insurance claim filed cleanly!");
+        setClaimModalBatch(null);
+        setClaimForm({ incident_type: "Storage Spoilage / Moisture Damage", claimed_amount: "", description: "" });
+        fetchBatches(true);
+      } else {
+        toast.error(data.error || "Failed to submit claim");
+      }
+    } catch {
+      toast.error("Network error filing claim");
+    } finally {
+      setSubmittingClaim(false);
     }
   };
 
@@ -1259,9 +1342,21 @@ export default function HarvestOperationsWorkspace({
                         </span>
                       )}
 
+                      {(batch.nwr_number || batch.storage_nwr_number) && (
+                        <span className="px-2.5 py-1 text-[11px] font-mono font-black rounded-xl bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 flex items-center gap-1">
+                          <FileCheck2 className="w-3.5 h-3.5" /> e-NWR: {batch.nwr_number || batch.storage_nwr_number}
+                        </span>
+                      )}
+
                       {batch.insurance_status === "active" && (
                         <span className="px-2.5 py-1 text-[11px] font-black rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1">
                           <ShieldCheck className="w-3.5 h-3.5" /> Insured Policy Active
+                        </span>
+                      )}
+
+                      {batch.insurance_status !== "active" && (batch.insurance_enabled || batch.wants_insurance) && (
+                        <span className="px-2.5 py-1 text-[11px] font-bold rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1">
+                          <ShieldCheck className="w-3.5 h-3.5" /> Insurance Requested (Optional)
                         </span>
                       )}
                     </div>
@@ -1390,18 +1485,121 @@ export default function HarvestOperationsWorkspace({
                       </>
                     )}
 
-                    {batch.status === "stored" && batch.insurance_status === "quoted" && (
+                    {batch.status === "stored" && batch.insurance_status !== "active" && batch.insurance_status !== "claimed" && (
+                      <>
+                        {!(batch.insurance_enabled || batch.wants_insurance) ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleInsuranceRequest(batch.batch_id, true)}
+                            className="px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white text-xs font-black rounded-xl shadow-md flex items-center gap-2 transition cursor-pointer"
+                          >
+                            <ShieldCheck className="w-4 h-4" />
+                            <span>Request e-NWR Insurance (Optional)</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => toggleInsuranceRequest(batch.batch_id, false)}
+                            className="px-3.5 py-2 border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-xs font-bold rounded-xl transition cursor-pointer"
+                          >
+                            Withdraw Insurance Request
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {batch.insurance_status === "active" && (
                       <button
                         type="button"
-                        onClick={() => acceptInsurance(batch.policy_id)}
-                        className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-black rounded-xl shadow-md flex items-center gap-2 transition cursor-pointer"
+                        onClick={() => {
+                          setClaimModalBatch(batch);
+                          setClaimForm({
+                            incident_type: "Storage Spoilage / Moisture Damage",
+                            claimed_amount: "",
+                            description: "",
+                          });
+                        }}
+                        className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-black rounded-xl shadow-sm flex items-center gap-1.5 transition cursor-pointer"
                       >
-                        <ShieldCheck className="w-4 h-4" />
-                        <span>Accept Insurance Quote</span>
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>File Claim</span>
                       </button>
                     )}
                   </div>
                 </div>
+
+                {/* Optional e-NWR Insurance Quotes & Active Policy Strip */}
+                {((Array.isArray(batch.insurance_quotes) && batch.insurance_quotes.some((q) => q.status === "quoted")) ||
+                  batch.insurance_status === "active" ||
+                  batch.insurance_status === "claimed") && (
+                  <div className="px-6 pb-4 space-y-2">
+                    {Array.isArray(batch.insurance_quotes) &&
+                      batch.insurance_quotes
+                        .filter((q) => q.status === "quoted")
+                        .map((q) => (
+                          <div
+                            key={q.policy_id}
+                            className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-black text-amber-900 dark:text-amber-200">
+                                  Insurance Quote from {q.insurer_name}
+                                </span>
+                                {q.policy_number && (
+                                  <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-amber-200/60 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200">
+                                    {q.policy_number}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-slate-600 dark:text-slate-300">
+                                Premium: <strong className="text-slate-900 dark:text-white">₦{Number(q.premium_amount || 0).toLocaleString()}</strong> • Coverage:{" "}
+                                <strong>₦{Number(q.coverage_amount || 0).toLocaleString()}</strong>
+                                {q.terms ? ` • ${q.terms}` : ""}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => declineInsuranceQuote(q.policy_id)}
+                                className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              >
+                                Decline
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => acceptInsurance(q.policy_id)}
+                                className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black shadow-sm cursor-pointer"
+                              >
+                                Accept &amp; Pay Premium
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                    {(batch.insurance_status === "active" || batch.insurance_status === "claimed") && (
+                      <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div>
+                          <p className="font-black text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
+                            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                            <span>
+                              Policy {batch.insurance_policy_number || "Active"} • {batch.insurance_provider_name || "Underwriter"} ({batch.insurance_status?.toUpperCase()})
+                            </span>
+                          </p>
+                          <p className="text-slate-600 dark:text-slate-300 mt-0.5">
+                            Covered Value: <strong>₦{Number(batch.insurance_coverage || 0).toLocaleString()}</strong> • Premium Paid: ₦{Number(batch.insurance_premium || 0).toLocaleString()}
+                            {batch.insurance_end_date ? ` • Valid until ${new Date(batch.insurance_end_date).toLocaleDateString()}` : ""}
+                          </p>
+                        </div>
+                        {Array.isArray(batch.insurance_claims) && batch.insurance_claims.length > 0 && (
+                          <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-[10px] uppercase">
+                            Claim: {batch.insurance_claims[0].claim_number} ({batch.insurance_claims[0].status})
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Linked Storage & Logistics Tickets Strip */}
                 {(batch.storage_ticket_number ||
@@ -2142,7 +2340,7 @@ export default function HarvestOperationsWorkspace({
                       <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
                         <Camera className="w-4 h-4 text-emerald-500 shrink-0" />
                         <span>
-                          Optional: Upload a live photo of stacked harvest bags for faster warehouse clearance.
+                          Optional: Upload a live photo of stacked harvest bags for faster storage clearance.
                         </span>
                       </div>
 
@@ -2163,6 +2361,22 @@ export default function HarvestOperationsWorkspace({
                         </label>
                       </div>
                     </div>
+
+                    {/* Row 6: Optional e-NWR Insurance Opt-In */}
+                    <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200/80 dark:border-teal-800/60 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(prod.wants_insurance)}
+                        onChange={(e) => updateProduceItem(index, "wants_insurance", e.target.checked)}
+                        className="mt-0.5 w-4 h-4 accent-teal-600 rounded cursor-pointer"
+                      />
+                      <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                        <strong className="font-black text-teal-900 dark:text-teal-200 block">
+                          Insure this produce once stored &amp; e-NWR is issued? (Optional)
+                        </strong>
+                        If checked, verified agricultural insurers receive this batch&apos;s e-NWR for coverage quotes (fire, flood, theft, storage spoilage) after storage intake. You can still opt in or decline later.
+                      </span>
+                    </label>
                   </div>
                 );
               })}
@@ -2235,6 +2449,92 @@ export default function HarvestOperationsWorkspace({
         onClose={() => setRequestModal({ isOpen: false, type: "", batch: null })}
         onSuccess={() => fetchBatches(true)}
       />
+
+      {/* Insurance Claim Modal */}
+      {claimModalBatch && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-slate-950 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h3 className="text-lg font-black text-slate-900 dark:text-white">File Insurance Claim</h3>
+                <p className="text-xs text-slate-500">
+                  {claimModalBatch.crop} • e-NWR: {claimModalBatch.nwr_number || claimModalBatch.storage_nwr_number}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setClaimModalBatch(null)}
+                className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleFileClaim} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-black uppercase text-slate-600 dark:text-slate-300 mb-1">
+                  Incident Type *
+                </label>
+                <select
+                  value={claimForm.incident_type}
+                  onChange={(e) => setClaimForm({ ...claimForm, incident_type: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-bold text-slate-900 dark:text-white"
+                >
+                  <option value="Storage Spoilage / Moisture Damage">Storage Spoilage / Moisture Damage</option>
+                  <option value="Fire Outbreak">Fire Outbreak</option>
+                  <option value="Flooding / Water Ingress">Flooding / Water Ingress</option>
+                  <option value="Theft / Pilferage">Theft / Pilferage</option>
+                  <option value="Pest Infestation">Pest Infestation</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-black uppercase text-slate-600 dark:text-slate-300 mb-1">
+                  Claimed Loss Amount (₦ — Max ₦{Number(claimModalBatch.insurance_coverage || 0).toLocaleString()}) *
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max={claimModalBatch.insurance_coverage || undefined}
+                  required
+                  value={claimForm.claimed_amount}
+                  onChange={(e) => setClaimForm({ ...claimForm, claimed_amount: e.target.value })}
+                  placeholder="e.g. 250000"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-bold text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block font-black uppercase text-slate-600 dark:text-slate-300 mb-1">
+                  Incident Description *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={claimForm.description}
+                  onChange={(e) => setClaimForm({ ...claimForm, description: e.target.value })}
+                  placeholder="Describe what happened, affected bags/tonnage, and storage date..."
+                  className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-medium text-slate-900 dark:text-white"
+                />
+              </div>
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setClaimModalBatch(null)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-600 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingClaim}
+                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black uppercase tracking-wider disabled:opacity-50"
+                >
+                  {submittingClaim ? "Submitting..." : "Submit Claim"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,509 +2,752 @@
 
 import { useEffect, useState, useMemo } from "react";
 import {
-  FaWarehouse,
-  FaBoxes,
-  FaArrowUp,
-  FaArrowDown,
-  FaPlus,
-  FaSearch,
-  FaTrashAlt,
-  FaMapMarkerAlt,
-  FaTag,
-  FaChartPie,
-  FaBoxOpen,
-} from "react-icons/fa";
-import { RefreshCw, CheckCircle2, ShieldCheck } from "lucide-react";
+  Warehouse,
+  Package,
+  RefreshCw,
+  Search,
+  MapPin,
+  ShieldCheck,
+  Tag,
+  Phone,
+  Mail,
+  CheckCircle2,
+  X,
+  Pencil,
+  Trash2,
+  ArrowUpRight,
+  Layers,
+  FileCheck2,
+  Droplets,
+  Building2,
+} from "lucide-react";
 import { toast } from "react-toastify";
 import { Button } from "@/components/ui/Button";
 
-export default function WarehousePage() {
-  const [inventory, setInventory] = useState([]);
+export default function SalesStorageInventoryPage() {
+  const [storages, setStorages] = useState([]);
+  const [storageRecords, setStorageRecords] = useState([]);
+  const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    totalStock: "0.00",
-    capacity: "100.0",
-    inFlow: "0.00",
-    outFlow: "0.00",
-    totalValuation: 0,
-  });
+  const [refreshing, setRefreshing] = useState(false);
 
-  // Filter & Search states
-  const [searchQuery, setSearchQuery] = useState("");
+  // Filters & Tabs
+  const [activeTab, setActiveTab] = useState("records"); // "records" | "listings"
+  const [selectedFacilityId, setSelectedFacilityId] = useState("all");
   const [selectedCommodity, setSelectedCommodity] = useState("all");
-  const [sortBy, setSortBy] = useState("highest_stock");
+  const [listedStatusFilter, setListedStatusFilter] = useState("all"); // all | unlisted | listed
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Modal State
-  const [showIntakeModal, setShowIntakeModal] = useState(false);
-  const [submittingIntake, setSubmittingIntake] = useState(false);
-  const [intakeForm, setIntakeForm] = useState({
-    commodity: "Maize",
-    quantity: "",
-    measuring_scale: "Tons",
+  // List for Sale Modal
+  const [listModalRecord, setListModalRecord] = useState(null);
+  const [listForm, setListForm] = useState({
     price_per_unit: "",
-    warehouse_name: "",
+    quantity_mt: "",
+    measuring_scale: "Tons",
+    grade: "Grade A",
   });
+  const [submittingList, setSubmittingList] = useState(false);
 
-  const fetchInventory = async () => {
+  // Edit Listing Modal
+  const [editListingModal, setEditListingModal] = useState(null);
+  const [editForm, setEditForm] = useState({ price_per_unit: "", quantity: "" });
+  const [submittingEdit, setSubmittingEdit] = useState(false);
+
+  const fetchAllData = async (silent = false) => {
+    if (!silent) setLoading(true);
+    else setRefreshing(true);
+
     try {
-      const res = await fetch("/api/proxy/pipeline/warehouse/inventory");
-      const data = await res.json();
-      if (data.success) {
-        const items = data.data || [];
-        setInventory(items);
+      const [storagesRes, recordsRes, listingsRes] = await Promise.all([
+        fetch("/api/proxy/pipeline/sales/storages", { cache: "no-store" }),
+        fetch("/api/proxy/pipeline/sales/storage-records", { cache: "no-store" }),
+        fetch("/api/proxy/pipeline/warehouse/inventory", { cache: "no-store" }),
+      ]);
 
-        // Calculate live stats
-        let totalTons = 0;
-        let inFlowToday = 0;
-        let totalVal = 0;
-        const today = new Date().toISOString().split("T")[0];
+      const [storagesJson, recordsJson, listingsJson] = await Promise.all([
+        storagesRes.json().catch(() => ({})),
+        recordsRes.json().catch(() => ({})),
+        listingsRes.json().catch(() => ({})),
+      ]);
 
-        items.forEach((item) => {
-          let qtyInTons = parseFloat(item.quantity) || 0;
-          if (item.measuring_scale === "Kg") qtyInTons /= 1000;
-          if (item.measuring_scale === "g") qtyInTons /= 1000000;
-
-          totalTons += qtyInTons;
-
-          const unitPrice = parseFloat(item.price_per_unit) || 0;
-          const rawQty = parseFloat(item.quantity) || 0;
-          totalVal += unitPrice * rawQty;
-
-          const itemDate = new Date(item.created_at).toISOString().split("T")[0];
-          if (itemDate === today) {
-            inFlowToday += qtyInTons;
-          }
-        });
-
-        const maxCapacity = 1000; // 1000 Tons max capacity
-        const availableCapacity = Math.max(
-          0,
-          100 - (totalTons / maxCapacity) * 100
-        ).toFixed(1);
-
-        setStats({
-          totalStock: totalTons.toFixed(2),
-          capacity: availableCapacity,
-          inFlow: inFlowToday.toFixed(2),
-          outFlow: "0.00",
-          totalValuation: totalVal,
-        });
-      }
-    } catch (error) {
-      console.error("Failed to fetch inventory", error);
-      toast.error("Failed to load warehouse inventory");
+      if (storagesJson.success) setStorages(storagesJson.data || []);
+      if (recordsJson.success) setStorageRecords(recordsJson.data || []);
+      if (listingsJson.success) setListings(listingsJson.data || []);
+    } catch (err) {
+      console.error("Failed to fetch storage inventory:", err);
+      toast.error("Failed to load registered storage records");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
   useEffect(() => {
-    fetchInventory();
+    fetchAllData();
   }, []);
 
-  const handleRemove = async (id, commodityName) => {
-    if (
-      !confirm(
-        `Are you sure you want to remove this ${commodityName || "item"} from stock?`
-      )
-    )
-      return;
+  const kpis = useMemo(() => {
+    const totalStoredMt = storageRecords.reduce(
+      (sum, r) => sum + (parseFloat(r.stored_quantity_mt) || 0),
+      0
+    );
+    const totalListedMt = listings.reduce((sum, l) => {
+      let qty = parseFloat(l.quantity) || 0;
+      if (String(l.measuring_scale || "").toLowerCase() === "kg") qty /= 1000;
+      if (String(l.measuring_scale || "").toLowerCase() === "g") qty /= 1000000;
+      return sum + qty;
+    }, 0);
+    const totalListedValue = listings.reduce(
+      (sum, l) => sum + (parseFloat(l.quantity) || 0) * (parseFloat(l.price_per_unit) || 0),
+      0
+    );
+    const readyToListMt = storageRecords.reduce(
+      (sum, r) => sum + (parseFloat(r.available_to_list_mt) || 0),
+      0
+    );
+
+    return {
+      storagesCount: storages.length,
+      totalStoredMt: totalStoredMt.toFixed(2),
+      totalListedMt: totalListedMt.toFixed(2),
+      totalListedValue,
+      readyToListMt: readyToListMt.toFixed(2),
+    };
+  }, [storages, storageRecords, listings]);
+
+  const commodityOptions = useMemo(() => {
+    const set = new Set();
+    storageRecords.forEach((r) => r.commodity && set.add(r.commodity));
+    listings.forEach((l) => l.commodity && set.add(l.commodity));
+    return Array.from(set);
+  }, [storageRecords, listings]);
+
+  const filteredRecords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return storageRecords.filter((rec) => {
+      if (selectedFacilityId !== "all" && String(rec.facility_id) !== String(selectedFacilityId)) {
+        return false;
+      }
+      if (
+        selectedCommodity !== "all" &&
+        String(rec.commodity || "").toLowerCase() !== selectedCommodity.toLowerCase()
+      ) {
+        return false;
+      }
+      if (listedStatusFilter === "listed" && !rec.is_listed) return false;
+      if (listedStatusFilter === "unlisted" && rec.is_listed && rec.available_to_list_mt <= 0) {
+        return false;
+      }
+      if (q) {
+        const hay = [
+          rec.batch_number,
+          rec.nwr_number,
+          rec.commodity,
+          rec.variety,
+          rec.storage_name,
+          rec.storage_location,
+          rec.producer_name,
+          rec.cluster_name,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [storageRecords, selectedFacilityId, selectedCommodity, listedStatusFilter, searchQuery]);
+
+  const filteredListings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return listings.filter((item) => {
+      if (selectedFacilityId !== "all" && String(item.facility_id) !== String(selectedFacilityId)) {
+        return false;
+      }
+      if (
+        selectedCommodity !== "all" &&
+        String(item.commodity || "").toLowerCase() !== selectedCommodity.toLowerCase()
+      ) {
+        return false;
+      }
+      if (q) {
+        const hay = [
+          item.commodity,
+          item.variety,
+          item.storage_name,
+          item.warehouse_name,
+          item.storage_location,
+          item.nwr_number,
+          item.batch_number,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [listings, selectedFacilityId, selectedCommodity, searchQuery]);
+
+  const openListModal = (rec) => {
+    setListModalRecord(rec);
+    setListForm({
+      price_per_unit: rec.listed_price_per_unit ? String(rec.listed_price_per_unit) : "",
+      quantity_mt: rec.is_listed
+        ? String(rec.listed_quantity_mt || rec.stored_quantity_mt)
+        : String(rec.stored_quantity_mt || ""),
+      measuring_scale: rec.listed_measuring_scale || "Tons",
+      grade: rec.grade || "Grade A",
+    });
+  };
+
+  const handleListSubmit = async (e) => {
+    e.preventDefault();
+    if (!listModalRecord) return;
+    const price = parseFloat(listForm.price_per_unit);
+    const qty = parseFloat(listForm.quantity_mt);
+    if (!price || price <= 0) return toast.error("Please enter a valid selling price per ton/unit");
+    if (!qty || qty <= 0 || qty > listModalRecord.stored_quantity_mt + 0.01) {
+      return toast.error(`Quantity must be between 0.01 and ${listModalRecord.stored_quantity_mt} MT`);
+    }
+
+    setSubmittingList(true);
     try {
-      const res = await fetch(`/api/proxy/pipeline/warehouse/inventory/${id}`, {
+      const res = await fetch("/api/proxy/pipeline/sales/storage-records/list", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          batch_id: listModalRecord.batch_id,
+          storage_ticket_id: listModalRecord.storage_ticket_id,
+          price_per_unit: price,
+          quantity_mt: qty,
+          measuring_scale: listForm.measuring_scale,
+          grade: listForm.grade,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(data.message || "Produce listed for Buyer Marketplace!");
+        setListModalRecord(null);
+        fetchAllData(true);
+      } else {
+        toast.error(data.error || "Failed to publish listing");
+      }
+    } catch {
+      toast.error("Network error publishing listing");
+    } finally {
+      setSubmittingList(false);
+    }
+  };
+
+  const openEditModal = (listing) => {
+    setEditListingModal(listing);
+    setEditForm({
+      price_per_unit: String(listing.price_per_unit || ""),
+      quantity: String(listing.quantity || ""),
+    });
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editListingModal) return;
+    setSubmittingEdit(true);
+    try {
+      const res = await fetch(`/api/proxy/pipeline/sales/listings/${editListingModal.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          price_per_unit: parseFloat(editForm.price_per_unit),
+          quantity: parseFloat(editForm.quantity),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success("Listing updated successfully");
+        setEditListingModal(null);
+        fetchAllData(true);
+      } else {
+        toast.error(data.error || "Failed to update listing");
+      }
+    } catch {
+      toast.error("Network error updating listing");
+    } finally {
+      setSubmittingEdit(false);
+    }
+  };
+
+  const handleUnlist = async (id, commodityName) => {
+    if (!confirm(`Remove ${commodityName || "this produce"} from the active Buyer Marketplace?`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`/api/proxy/pipeline/sales/listings/${id}`, {
         method: "DELETE",
       });
       const data = await res.json();
-      if (data.success) {
-        toast.success("Item removed from stock");
-        fetchInventory();
+      if (res.ok && data.success) {
+        toast.success("Listing removed from Buyer Marketplace");
+        fetchAllData(true);
       } else {
-        toast.error(data.error || "Failed to remove item");
+        toast.error(data.error || "Failed to remove listing");
       }
-    } catch (error) {
-      console.error("Error removing item", error);
-      toast.error("Network error removing item");
+    } catch {
+      toast.error("Network error removing listing");
     }
   };
-
-  const handleIntakeSubmit = async (e) => {
-    e.preventDefault();
-    if (
-      !intakeForm.quantity ||
-      !intakeForm.warehouse_name ||
-      !intakeForm.price_per_unit
-    ) {
-      return toast.error("Please fill in all fields");
-    }
-    setSubmittingIntake(true);
-    try {
-      const res = await fetch("/api/proxy/pipeline/warehouse/inventory", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(intakeForm),
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast.success("Warehouse intake recorded successfully!");
-        setShowIntakeModal(false);
-        setIntakeForm({
-          commodity: "Maize",
-          quantity: "",
-          measuring_scale: "Tons",
-          price_per_unit: "",
-          warehouse_name: "",
-        });
-        fetchInventory();
-      } else {
-        toast.error(data.error || "Failed to record intake");
-      }
-    } catch (err) {
-      toast.error("Network error recording intake");
-    } finally {
-      setSubmittingIntake(false);
-    }
-  };
-
-  // Filter & Sort inventory
-  const filteredInventory = useMemo(() => {
-    let result = inventory.filter((item) => {
-      const matchesSearch =
-        !searchQuery ||
-        (item.commodity &&
-          item.commodity.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (item.warehouse_name &&
-          item.warehouse_name.toLowerCase().includes(searchQuery.toLowerCase()));
-
-      const matchesCommodity =
-        selectedCommodity === "all" ||
-        (item.commodity &&
-          item.commodity.toLowerCase() === selectedCommodity.toLowerCase());
-
-      return matchesSearch && matchesCommodity;
-    });
-
-    // Sorting
-    result.sort((a, b) => {
-      const qtyA = parseFloat(a.quantity) || 0;
-      const qtyB = parseFloat(b.quantity) || 0;
-      const priceA = (parseFloat(a.price_per_unit) || 0) * qtyA;
-      const priceB = (parseFloat(b.price_per_unit) || 0) * qtyB;
-
-      if (sortBy === "highest_stock") return qtyB - qtyA;
-      if (sortBy === "lowest_stock") return qtyA - qtyB;
-      if (sortBy === "highest_value") return priceB - priceA;
-      if (sortBy === "newest")
-        return new Date(b.created_at) - new Date(a.created_at);
-      return 0;
-    });
-
-    return result;
-  }, [inventory, searchQuery, selectedCommodity, sortBy]);
-
-  // Unique commodities for filter tabs
-  const commodityList = useMemo(() => {
-    const list = new Set();
-    inventory.forEach((i) => {
-      if (i.commodity) list.add(i.commodity);
-    });
-    return Array.from(list);
-  }, [inventory]);
-
-  const capacityUtilized = Math.min(
-    100,
-    Math.max(0, 100 - parseFloat(stats.capacity || 100))
-  ).toFixed(1);
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto py-2 animate-in fade-in duration-300">
       {/* Hero Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900/90 to-amber-950/40 border border-slate-800/80 p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-20 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900/95 to-emerald-950/40 border border-slate-800/80 p-6 sm:p-8 shadow-2xl">
+        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-bold uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              Silo Network Telemetry
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-bold uppercase tracking-wider">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Direct Multi-Storage Registry • Live e-NWR Inventory
             </div>
             <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              Warehouse <span className="text-amber-400">Inventory</span>
+              Storage <span className="text-amber-400">Inventory &amp; Listings</span>
             </h1>
             <p className="text-slate-400 text-sm max-w-2xl leading-relaxed">
-              Real-time commodity reserves, certified physical grain aggregation, and
-              silo storage capacity.
+              Inspect verified e-NWR commodity holdings across all registered storage facilities, set selling prices, and publish directly to Buyers &amp; Exporters.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Button
-              onClick={() => setShowIntakeModal(true)}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-5 py-3 rounded-2xl shadow-lg shadow-amber-500/20 transition-all text-xs flex items-center gap-2 uppercase tracking-wider"
-            >
-              <FaPlus className="w-3.5 h-3.5" />
-              <span>Record Stock Intake</span>
-            </Button>
-            <Button
-              onClick={fetchInventory}
-              variant="ghost"
-              className="p-3 rounded-2xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 border border-slate-700/80"
-              title="Refresh Inventory"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </Button>
-          </div>
+          <Button
+            onClick={() => fetchAllData(true)}
+            disabled={refreshing}
+            className="bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-bold text-xs px-4 py-3 rounded-2xl flex items-center gap-2 self-start lg:self-auto cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin text-amber-400" : ""}`} />
+            <span>Sync All Storages</span>
+          </Button>
         </div>
       </div>
 
-      {/* Top 4 Telemetry Stats */}
+      {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {/* Total Stock */}
-        <div className="rounded-3xl bg-slate-900/90 border border-amber-500/30 p-6 shadow-xl backdrop-blur-md relative overflow-hidden group">
-          <div className="flex justify-between items-start mb-4">
-            <div className="p-3 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              <FaWarehouse className="w-5 h-5" />
+        <div className="rounded-3xl bg-slate-900/90 border border-blue-500/30 p-6 shadow-xl">
+          <div className="flex justify-between items-start mb-3">
+            <div className="p-3 rounded-2xl bg-blue-500/15 text-blue-400 border border-blue-500/30">
+              <Building2 className="w-5 h-5" />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              Total Silo Stock
+            <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/20">
+              Verified Nodes
             </span>
           </div>
-          <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-            Grain Holdings
-          </p>
-          <h3 className="text-3xl font-black text-white tracking-tight mt-1">
-            {stats.totalStock}{" "}
-            <span className="text-sm font-bold text-amber-400">Tons</span>
-          </h3>
-          <p className="text-xs text-slate-400 font-bold mt-2">
-            Est. Value:{" "}
-            <span className="text-emerald-400">
-              ₦{Number(stats.totalValuation).toLocaleString()}
+          <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">Registered Storages</p>
+          <h3 className="text-3xl font-black text-white mt-1">{kpis.storagesCount}</h3>
+          <p className="text-xs text-slate-400 mt-1.5">Active partner storage facilities</p>
+        </div>
+
+        <div className="rounded-3xl bg-slate-900/90 border border-emerald-500/30 p-6 shadow-xl">
+          <div className="flex justify-between items-start mb-3">
+            <div className="p-3 rounded-2xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              <FileCheck2 className="w-5 h-5" />
+            </div>
+            <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+              e-NWR Verified
             </span>
+          </div>
+          <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">Goods in Storage</p>
+          <h3 className="text-3xl font-black text-white mt-1">
+            {kpis.totalStoredMt} <span className="text-sm font-bold text-emerald-400">MT</span>
+          </h3>
+          <p className="text-xs text-slate-400 mt-1.5">{storageRecords.length} certified e-NWR batches</p>
+        </div>
+
+        <div className="rounded-3xl bg-slate-900/90 border border-amber-500/30 p-6 shadow-xl">
+          <div className="flex justify-between items-start mb-3">
+            <div className="p-3 rounded-2xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              <Tag className="w-5 h-5" />
+            </div>
+            <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20">
+              Live on Market
+            </span>
+          </div>
+          <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">Listed for Sale</p>
+          <h3 className="text-3xl font-black text-white mt-1">
+            {kpis.totalListedMt} <span className="text-sm font-bold text-amber-400">MT</span>
+          </h3>
+          <p className="text-xs text-emerald-400 font-bold mt-1.5">
+            Est. ₦{Number(kpis.totalListedValue || 0).toLocaleString()}
           </p>
         </div>
 
-        {/* Capacity Utilization */}
-        <div className="rounded-3xl bg-slate-900/90 border border-emerald-500/30 p-6 shadow-xl backdrop-blur-md relative overflow-hidden">
-          <div className="flex justify-between items-start mb-4">
-            <div className="p-3 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              <FaChartPie className="w-5 h-5" />
+        <div className="rounded-3xl bg-slate-900/90 border border-purple-500/30 p-6 shadow-xl">
+          <div className="flex justify-between items-start mb-3">
+            <div className="p-3 rounded-2xl bg-purple-500/15 text-purple-400 border border-purple-500/30">
+              <Layers className="w-5 h-5" />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              {stats.capacity}% Available
+            <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20">
+              Unlisted Balance
             </span>
           </div>
-          <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-            Silo Capacity (1,000 T)
-          </p>
-          <h3 className="text-3xl font-black text-emerald-400 tracking-tight mt-1">
-            {capacityUtilized}%{" "}
-            <span className="text-xs font-bold text-slate-400">Filled</span>
+          <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">Ready to List</p>
+          <h3 className="text-3xl font-black text-white mt-1">
+            {kpis.readyToListMt} <span className="text-sm font-bold text-purple-400">MT</span>
           </h3>
-          {/* Progress Bar */}
-          <div className="w-full bg-slate-800 rounded-full h-2 mt-3 overflow-hidden">
-            <div
-              className="bg-emerald-500 h-2 rounded-full transition-all duration-500"
-              style={{ width: `${capacityUtilized}%` }}
-            />
-          </div>
-        </div>
-
-        {/* In-Flow Today */}
-        <div className="rounded-3xl bg-slate-900/90 border border-blue-500/30 p-6 shadow-xl backdrop-blur-md">
-          <div className="flex justify-between items-start mb-4">
-            <div className="p-3 rounded-2xl bg-blue-500/20 text-blue-400 border border-blue-500/30">
-              <FaArrowUp className="w-5 h-5" />
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              Intake
-            </span>
-          </div>
-          <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-            In-Flow Today
-          </p>
-          <h3 className="text-3xl font-black text-blue-400 tracking-tight mt-1">
-            +{stats.inFlow}{" "}
-            <span className="text-sm font-bold text-slate-400">Tons</span>
-          </h3>
-          <p className="text-xs text-slate-400 font-medium mt-2">
-            Incoming aggregation batches
-          </p>
-        </div>
-
-        {/* Out-Flow Today */}
-        <div className="rounded-3xl bg-slate-900/90 border border-rose-500/30 p-6 shadow-xl backdrop-blur-md">
-          <div className="flex justify-between items-start mb-4">
-            <div className="p-3 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30">
-              <FaArrowDown className="w-5 h-5" />
-            </div>
-            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20">
-              Dispatched
-            </span>
-          </div>
-          <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-            Out-Flow Today
-          </p>
-          <h3 className="text-3xl font-black text-rose-400 tracking-tight mt-1">
-            -{stats.outFlow}{" "}
-            <span className="text-sm font-bold text-slate-400">Tons</span>
-          </h3>
-          <p className="text-xs text-slate-400 font-medium mt-2">
-            Fulfilled buyer shipments
-          </p>
+          <p className="text-xs text-slate-400 mt-1.5">Stored goods awaiting pricing</p>
         </div>
       </div>
 
-      {/* Filter, Search & Controls Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-slate-900/60 p-4 rounded-3xl border border-slate-800">
-        {/* Commodity Filter Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+      {/* Registered Storage Facilities Selector Strip */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-black text-white flex items-center gap-2">
+              <Warehouse className="w-5 h-5 text-amber-400" />
+              <span>Registered Storage Facilities ({storages.length})</span>
+            </h2>
+            <p className="text-xs text-slate-400">
+              Click any storage facility to inspect its stored e-NWR goods and live marketplace listings.
+            </p>
+          </div>
+          {selectedFacilityId !== "all" && (
+            <button
+              type="button"
+              onClick={() => setSelectedFacilityId("all")}
+              className="text-xs font-bold text-amber-400 hover:text-amber-300 cursor-pointer"
+            >
+              Show All Storages
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-stretch gap-3 overflow-x-auto pb-2">
           <button
-            onClick={() => setSelectedCommodity("all")}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-              selectedCommodity === "all"
-                ? "bg-amber-500 text-slate-950 font-black shadow-md shadow-amber-500/20"
-                : "text-slate-400 hover:text-white hover:bg-slate-800/80"
+            type="button"
+            onClick={() => setSelectedFacilityId("all")}
+            className={`min-w-[190px] text-left p-4 rounded-2xl border transition shrink-0 cursor-pointer ${
+              selectedFacilityId === "all"
+                ? "bg-amber-500/15 border-amber-500 text-white shadow-lg shadow-amber-500/10"
+                : "bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700"
             }`}
           >
-            All Commodities ({inventory.length})
+            <p className="text-[10px] font-black uppercase tracking-wider text-amber-400">All Network Nodes</p>
+            <p className="font-black text-base mt-1">All Storages ({storages.length})</p>
+            <p className="text-xs text-slate-400 mt-2">{kpis.totalStoredMt} MT stored total</p>
           </button>
-          {commodityList.map((c) => (
-            <button
-              key={c}
-              onClick={() => setSelectedCommodity(c)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                selectedCommodity.toLowerCase() === c.toLowerCase()
-                  ? "bg-amber-500 text-slate-950 font-black shadow-md shadow-amber-500/20"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800/80"
-              }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
 
-        {/* Search & Sort */}
-        <div className="flex items-center gap-3">
-          <div className="relative min-w-[220px] flex-1">
-            <FaSearch className="w-3.5 h-3.5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search commodity or depot..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-800/80 border border-slate-700/80 focus:border-amber-500 rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
-            />
-          </div>
+          {storages.map((fac) => {
+            const selected = String(selectedFacilityId) === String(fac.id);
+            return (
+              <button
+                key={fac.id}
+                type="button"
+                onClick={() => setSelectedFacilityId(fac.id)}
+                className={`min-w-[260px] max-w-[300px] text-left p-4 rounded-2xl border transition shrink-0 space-y-2 cursor-pointer ${
+                  selected
+                    ? "bg-emerald-500/15 border-emerald-500 text-white shadow-lg shadow-emerald-500/10"
+                    : "bg-slate-900/80 border-slate-800 text-slate-200 hover:border-slate-700"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400 truncate">
+                      {fac.storage_type || "Storage Facility"}
+                    </p>
+                    <h4 className="font-black text-sm text-white truncate">{fac.name}</h4>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0">
+                    {fac.utilization_pct || 0}%
+                  </span>
+                </div>
 
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="bg-slate-800 text-slate-300 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-amber-500"
-          >
-            <option value="highest_stock">Sort: Highest Stock</option>
-            <option value="lowest_stock">Sort: Lowest Stock</option>
-            <option value="highest_value">Sort: Highest Value</option>
-            <option value="newest">Sort: Newest First</option>
-          </select>
+                <p className="text-[11px] text-slate-400 flex items-center gap-1 truncate">
+                  <MapPin className="w-3 h-3 text-amber-400 shrink-0" />
+                  <span className="truncate">{fac.location || fac.state || "Nigeria"}</span>
+                </p>
+
+                <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800">
+                  <span className="text-emerald-400 font-bold">{fac.stored_volume_mt} MT stored</span>
+                  <span className="text-amber-400 font-bold">{fac.listed_volume_mt} MT listed</span>
+                </div>
+
+                {(fac.operator_phone || fac.operator_email) && (
+                  <p className="text-[10px] text-slate-500 truncate">
+                    {fac.operator_phone || fac.operator_email}
+                  </p>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Inventory Cards Grid */}
-      {loading ? (
-        <div className="py-24 text-center rounded-3xl bg-slate-900/40 border border-slate-800/60">
-          <RefreshCw className="w-8 h-8 text-amber-400 animate-spin mx-auto mb-3" />
-          <p className="text-slate-400 text-sm font-bold">
-            Synchronizing Physical Inventory...
-          </p>
-        </div>
-      ) : filteredInventory.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredInventory.map((item) => {
-            const qtyNum = parseFloat(item.quantity) || 0;
-            const priceNum = parseFloat(item.price_per_unit) || 0;
-            const totalHoldingValue = qtyNum * priceNum;
+      {/* Tabs + Filters Bar */}
+      <div className="bg-slate-900/70 p-4 rounded-3xl border border-slate-800 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("records")}
+              className={`px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
+                activeTab === "records"
+                  ? "bg-emerald-600 text-white shadow-lg shadow-emerald-600/20"
+                  : "bg-slate-800/80 text-slate-400 hover:text-white"
+              }`}
+            >
+              Goods in Storage ({filteredRecords.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("listings")}
+              className={`px-4 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition cursor-pointer ${
+                activeTab === "listings"
+                  ? "bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20"
+                  : "bg-slate-800/80 text-slate-400 hover:text-white"
+              }`}
+            >
+              Published on Marketplace ({filteredListings.length})
+            </button>
+          </div>
 
-            return (
-              <div
-                key={item.id}
-                className="rounded-3xl bg-slate-900/80 border border-slate-800 hover:border-amber-500/40 p-6 shadow-xl backdrop-blur-md transition-all duration-200 flex flex-col justify-between space-y-5 group relative overflow-hidden"
+          <div className="flex flex-wrap items-center gap-2.5">
+            {activeTab === "records" && (
+              <select
+                value={listedStatusFilter}
+                onChange={(e) => setListedStatusFilter(e.target.value)}
+                className="bg-slate-800 text-slate-200 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-500"
               >
-                {/* Ambient glow accent on card hover */}
-                <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full blur-2xl group-hover:bg-amber-500/10 transition-all pointer-events-none" />
+                <option value="all">All Statuses</option>
+                <option value="unlisted">Not Yet Listed</option>
+                <option value="listed">Already Listed</option>
+              </select>
+            )}
 
-                {/* Card Top: Icon & Grade Badge */}
-                <div>
-                  <div className="flex justify-between items-start mb-4">
-                    <div className="p-3.5 rounded-2xl bg-amber-500/10 text-amber-400 border border-amber-500/20 group-hover:bg-amber-500 group-hover:text-slate-950 transition-colors">
-                      <FaWarehouse className="w-5 h-5" />
+            <select
+              value={selectedCommodity}
+              onChange={(e) => setSelectedCommodity(e.target.value)}
+              className="bg-slate-800 text-slate-200 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-500"
+            >
+              <option value="all">All Commodities</option>
+              {commodityOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative min-w-[220px]">
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search e-NWR, batch, crop, storage..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-slate-800/80 border border-slate-700 focus:border-amber-500 rounded-xl pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      {loading ? (
+        <div className="py-24 text-center rounded-3xl bg-slate-900/40 border border-slate-800">
+          <RefreshCw className="w-8 h-8 text-amber-400 animate-spin mx-auto mb-3" />
+          <p className="text-slate-400 text-sm font-bold">Synchronizing Storage Inventory &amp; e-NWR Records...</p>
+        </div>
+      ) : activeTab === "records" ? (
+        filteredRecords.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredRecords.map((rec) => (
+              <div
+                key={rec.storage_ticket_id || rec.batch_id}
+                className="rounded-3xl bg-slate-900/85 border border-slate-800 hover:border-emerald-500/40 p-6 shadow-xl flex flex-col justify-between space-y-5 transition-all"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] font-black px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        {rec.nwr_number}
+                      </span>
+                      {rec.is_insured && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-lg bg-teal-500/15 text-teal-300 border border-teal-500/30">
+                          <ShieldCheck className="w-3 h-3" /> Insured
+                        </span>
+                      )}
                     </div>
-                    <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-300 border border-slate-700">
-                      {item.grade || "Export Grade A"}
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                        rec.is_listed
+                          ? "bg-amber-500/15 text-amber-300 border border-amber-500/30"
+                          : "bg-slate-800 text-slate-300 border border-slate-700"
+                      }`}
+                    >
+                      {rec.is_listed ? "Listed" : "Unlisted"}
                     </span>
                   </div>
 
-                  {/* Commodity Title (Modern Sans-Serif) */}
-                  <h3 className="text-2xl font-black text-white tracking-tight">
-                    {item.commodity}
-                  </h3>
+                  <div>
+                    <h3 className="text-2xl font-black text-white">
+                      {rec.commodity}
+                      {rec.variety ? (
+                        <span className="text-xs font-semibold text-slate-400 ml-2">({rec.variety})</span>
+                      ) : null}
+                    </h3>
+                    <p className="text-xs text-slate-400 font-semibold mt-1 flex items-center gap-1.5">
+                      <Warehouse className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span className="truncate">{rec.storage_name}</span>
+                    </p>
+                    <p className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                      <MapPin className="w-3 h-3 text-slate-500 shrink-0" />
+                      <span className="truncate">{rec.storage_location || rec.storage_state || "Verified Facility"}</span>
+                    </p>
+                  </div>
 
-                  {/* Depot Location */}
-                  <p className="text-xs font-bold text-slate-400 flex items-center gap-1.5 mt-1.5 truncate">
-                    <FaMapMarkerAlt className="text-amber-500 shrink-0" />
-                    <span className="truncate">
-                      {item.warehouse_name || "Central Grain Depot"}
-                    </span>
-                  </p>
-
-                  {/* Unit Pricing & Valuation */}
-                  <div className="mt-4 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-xs">
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                        Price Per Unit
-                      </p>
-                      <p className="font-bold text-white mt-0.5">
-                        ₦{priceNum.toLocaleString()}{" "}
-                        <span className="text-[10px] text-slate-400">
-                          / {item.measuring_scale || "Ton"}
-                        </span>
+                      <p className="text-[10px] font-black uppercase text-slate-500">Stored</p>
+                      <p className="font-black text-white">{rec.stored_quantity_mt} MT</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase text-slate-500">Grade</p>
+                      <p className="font-bold text-slate-200">{rec.grade || "Grade A"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black uppercase text-slate-500">Moisture</p>
+                      <p className="font-bold text-sky-400 flex items-center gap-1">
+                        <Droplets className="w-3 h-3" /> {rec.moisture_pct || 12.5}%
                       </p>
                     </div>
+                  </div>
 
-                    <div className="text-right">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                        Batch Valuation
+                  <div className="text-[11px] text-slate-400 flex items-center justify-between pt-2 border-t border-slate-800/80">
+                    <span>Producer: <strong className="text-slate-200">{rec.producer_name}</strong></span>
+                    <span className="font-mono text-slate-500">{rec.batch_number}</span>
+                  </div>
+
+                  {rec.storage_operator_phone && (
+                    <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                      <a href={`tel:${rec.storage_operator_phone}`} className="inline-flex items-center gap-1 hover:text-emerald-400">
+                        <Phone className="w-3 h-3" /> {rec.storage_operator_phone}
+                      </a>
+                      {rec.storage_operator_email && (
+                        <a href={`mailto:${rec.storage_operator_email}`} className="inline-flex items-center gap-1 hover:text-blue-400 truncate">
+                          <Mail className="w-3 h-3" /> {rec.storage_operator_email}
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase text-slate-500">
+                      {rec.is_listed ? "Listed Price" : "Status"}
+                    </p>
+                    <p className="text-sm font-black text-amber-400">
+                      {rec.is_listed && rec.listed_price_per_unit
+                        ? `₦${Number(rec.listed_price_per_unit).toLocaleString()} / MT (${rec.listed_quantity_mt} MT)`
+                        : "Ready for Pricing"}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openListModal(rec)}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer ${
+                      rec.is_listed
+                        ? "bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30"
+                        : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20"
+                    }`}
+                  >
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    <span>{rec.is_listed ? "Update Listing" : "List for Sale"}</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-3xl bg-slate-900/50 border border-slate-800 p-16 text-center space-y-3">
+            <Package className="w-12 h-12 text-slate-600 mx-auto" />
+            <h3 className="text-lg font-black text-slate-300">No Verified e-NWR Storage Records Found</h3>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Once a storage facility verifies incoming harvest deliveries and issues an Electronic Warehouse Receipt (e-NWR), those goods appear here automatically for sales listing.
+            </p>
+          </div>
+        )
+      ) : filteredListings.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredListings.map((item) => {
+            const qtyNum = parseFloat(item.quantity) || 0;
+            const priceNum = parseFloat(item.price_per_unit) || 0;
+            return (
+              <div
+                key={item.id}
+                className="rounded-3xl bg-slate-900/85 border border-slate-800 hover:border-amber-500/40 p-6 shadow-xl flex flex-col justify-between space-y-5"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {item.nwr_number && (
+                        <span className="font-mono text-[10px] font-black px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                          {item.nwr_number}
+                        </span>
+                      )}
+                      {item.is_insured && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded-lg bg-teal-500/15 text-teal-300 border border-teal-500/30">
+                          <ShieldCheck className="w-3 h-3" /> Insured
+                        </span>
+                      )}
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-slate-800 text-slate-300 border border-slate-700">
+                      {item.grade || "Grade A"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="text-2xl font-black text-white">{item.commodity}</h3>
+                    <p className="text-xs text-amber-400 font-bold flex items-center gap-1.5 mt-1 truncate">
+                      <Warehouse className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{item.storage_name || item.warehouse_name}</span>
+                    </p>
+                    {item.storage_location && (
+                      <p className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5 truncate">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{item.storage_location}</span>
                       </p>
-                      <p className="font-bold text-emerald-400 mt-0.5">
-                        ₦{totalHoldingValue.toLocaleString()}
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-800 text-xs">
+                    <div>
+                      <p className="text-[10px] font-black uppercase text-slate-500">Selling Price</p>
+                      <p className="font-black text-white mt-0.5">
+                        ₦{priceNum.toLocaleString()}{" "}
+                        <span className="text-[10px] text-slate-400">/ {item.measuring_scale || "Tons"}</span>
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[10px] font-black uppercase text-slate-500">Available Stock</p>
+                      <p className="font-black text-emerald-400 mt-0.5">
+                        {qtyNum.toLocaleString()} {item.measuring_scale || "Tons"}
                       </p>
                     </div>
                   </div>
                 </div>
 
-                {/* Card Footer: Quantity & Remove Button */}
-                <div className="pt-4 border-t border-slate-800/80 flex items-end justify-between">
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                      Stock Volume
-                    </p>
-                    <p className="text-2xl font-black text-white tracking-tight mt-0.5">
-                      {qtyNum.toLocaleString(undefined, {
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 2,
-                      })}{" "}
-                      <span className="text-xs font-bold text-amber-400 uppercase">
-                        {item.measuring_scale || "Tons"}
-                      </span>
-                    </p>
-                  </div>
-
+                <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
                   <button
-                    onClick={() => handleRemove(item.id, item.commodity)}
-                    className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 border border-rose-500/30 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5"
-                    title="Remove item from stock"
+                    type="button"
+                    onClick={() => openEditModal(item)}
+                    className="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <FaTrashAlt className="w-3 h-3" />
-                    <span>Remove</span>
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit Price / Qty</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUnlist(item.id, item.commodity)}
+                    className="py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Unlist</span>
                   </button>
                 </div>
               </div>
@@ -512,165 +755,174 @@ export default function WarehousePage() {
           })}
         </div>
       ) : (
-        <div className="rounded-3xl bg-slate-900/50 border border-slate-800/80 p-16 text-center space-y-4">
-          <div className="w-20 h-20 rounded-3xl bg-slate-800/80 text-slate-500 flex items-center justify-center mx-auto text-3xl">
-            <FaBoxes />
-          </div>
-          <h3 className="text-xl font-black text-slate-300">
-            Warehouse Silos Empty
-          </h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
-            {searchQuery || selectedCommodity !== "all"
-              ? "No inventory matches your active filter criteria."
-              : "No physical grains are currently stocked. Deposit new crop intakes using the button below."}
+        <div className="rounded-3xl bg-slate-900/50 border border-slate-800 p-16 text-center space-y-3">
+          <Tag className="w-12 h-12 text-slate-600 mx-auto" />
+          <h3 className="text-lg font-black text-slate-300">No Active Marketplace Listings</h3>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            Switch to &ldquo;Goods in Storage&rdquo; and click &ldquo;List for Sale&rdquo; on any verified e-NWR batch to publish it to Buyers &amp; Exporters.
           </p>
-          <Button
-            onClick={() => setShowIntakeModal(true)}
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black px-6 py-3 rounded-2xl text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20"
-          >
-            Record First Intake
-          </Button>
         </div>
       )}
 
-      {/* WAREHOUSE INTAKE MODAL */}
-      {showIntakeModal && (
+      {/* LIST STORAGE PRODUCE MODAL */}
+      {listModalRecord && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-slate-800 shadow-2xl space-y-5 text-white animate-in zoom-in-95 duration-200">
+          <div className="bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-lg w-full border border-slate-800 shadow-2xl space-y-5 text-white">
             <div className="flex justify-between items-center pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  <FaBoxOpen className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-black tracking-tight">
-                    Record Warehouse Intake
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Deposit grain supplies into physical inventory silos.
-                  </p>
-                </div>
+              <div>
+                <h3 className="text-lg font-black">Publish Storage Produce to Buyers</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {listModalRecord.commodity} • {listModalRecord.storage_name}
+                </p>
               </div>
               <button
-                onClick={() => setShowIntakeModal(false)}
-                className="w-8 h-8 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold"
+                type="button"
+                onClick={() => setListModalRecord(null)}
+                className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleIntakeSubmit} className="job-search-form space-y-4">
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Commodity / Crop Type
-                </label>
-                <select
-                  value={intakeForm.commodity}
-                  onChange={(e) =>
-                    setIntakeForm({ ...intakeForm, commodity: e.target.value })
-                  }
-                  className="w-full !bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold !text-white focus:outline-none focus:border-amber-500"
-                >
-                  <option value="Maize" className="bg-slate-900 text-white">Maize</option>
-                  <option value="Rice" className="bg-slate-900 text-white">Rice</option>
-                  <option value="Soybean" className="bg-slate-900 text-white">Soybean</option>
-                  <option value="Sorghum" className="bg-slate-900 text-white">Sorghum</option>
-                  <option value="Cocoa" className="bg-slate-900 text-white">Cocoa</option>
-                </select>
+            <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-400">e-NWR Certificate:</span>
+                <span className="font-mono font-bold text-emerald-400">{listModalRecord.nwr_number}</span>
               </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-2 space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                    Quantity
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="e.g. 50"
-                    value={intakeForm.quantity}
-                    onChange={(e) =>
-                      setIntakeForm({ ...intakeForm, quantity: e.target.value })
-                    }
-                    className="w-full !bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold !text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
-                    required
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                    Scale Unit
-                  </label>
-                  <select
-                    value={intakeForm.measuring_scale}
-                    onChange={(e) =>
-                      setIntakeForm({
-                        ...intakeForm,
-                        measuring_scale: e.target.value,
-                      })
-                    }
-                    className="w-full !bg-slate-800 border border-slate-700 rounded-xl px-3 py-3 text-xs font-bold !text-white focus:outline-none focus:border-amber-500"
-                  >
-                    <option value="Tons" className="bg-slate-900 text-white">Tons</option>
-                    <option value="Kg" className="bg-slate-900 text-white">Kg</option>
-                    <option value="g" className="bg-slate-900 text-white">g</option>
-                  </select>
-                </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Storage Location:</span>
+                <span className="font-bold text-slate-200">{listModalRecord.storage_location || "Verified Facility"}</span>
               </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Verified Stored Volume:</span>
+                <span className="font-bold text-white">{listModalRecord.stored_quantity_mt} MT</span>
+              </div>
+            </div>
 
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Price Per Unit (₦)
+            <form onSubmit={handleListSubmit} className="space-y-4">
+              <div>
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">
+                  Selling Price Per Unit (₦) *
                 </label>
                 <input
                   type="number"
                   step="0.01"
-                  placeholder="e.g. 450000"
-                  value={intakeForm.price_per_unit}
-                  onChange={(e) =>
-                    setIntakeForm({
-                      ...intakeForm,
-                      price_per_unit: e.target.value,
-                    })
-                  }
-                  className="w-full !bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold !text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
                   required
+                  value={listForm.price_per_unit}
+                  onChange={(e) => setListForm({ ...listForm, price_per_unit: e.target.value })}
+                  placeholder="e.g. 480000"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Warehouse Depot Name / Location
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Noria Northern Hub (Kano Silo 2)"
-                  value={intakeForm.warehouse_name}
-                  onChange={(e) =>
-                    setIntakeForm({
-                      ...intakeForm,
-                      warehouse_name: e.target.value,
-                    })
-                  }
-                  className="w-full !bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold !text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
-                  required
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">
+                    Quantity to List (Max {listModalRecord.stored_quantity_mt} MT) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max={listModalRecord.stored_quantity_mt}
+                    required
+                    value={listForm.quantity_mt}
+                    onChange={(e) => setListForm({ ...listForm, quantity_mt: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">
+                    Quality Grade
+                  </label>
+                  <input
+                    type="text"
+                    value={listForm.grade}
+                    onChange={(e) => setListForm({ ...listForm, grade: e.target.value })}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white focus:outline-none focus:border-emerald-500"
+                  />
+                </div>
               </div>
 
-              <div className="flex gap-3 pt-3">
+              <div className="flex gap-3 pt-2">
                 <Button
                   type="button"
-                  onClick={() => setShowIntakeModal(false)}
+                  onClick={() => setListModalRecord(null)}
                   variant="ghost"
-                  className="flex-1 bg-slate-800 hover:bg-slate-750 text-slate-300 font-bold py-3 rounded-xl text-xs"
+                  className="flex-1 bg-slate-800 text-slate-300 font-bold py-3 rounded-xl text-xs"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  disabled={submittingIntake}
-                  className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl text-xs uppercase tracking-wider"
+                  disabled={submittingList}
+                  className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-xl text-xs uppercase tracking-wider"
                 >
-                  {submittingIntake ? "Saving..." : "Record Stock"}
+                  {submittingList ? "Publishing..." : "Publish to Marketplace"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT LISTING MODAL */}
+      {editListingModal && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 rounded-3xl p-6 sm:p-8 max-w-md w-full border border-slate-800 shadow-2xl space-y-5 text-white">
+            <div className="flex justify-between items-center pb-3 border-b border-slate-800">
+              <h3 className="text-lg font-black">Update Marketplace Listing</h3>
+              <button
+                type="button"
+                onClick={() => setEditListingModal(null)}
+                className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <div>
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">
+                  Price Per {editListingModal.measuring_scale || "Ton"} (₦)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  value={editForm.price_per_unit}
+                  onChange={(e) => setEditForm({ ...editForm, price_per_unit: e.target.value })}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">
+                  Available Quantity ({editListingModal.measuring_scale || "Tons"})
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  value={editForm.quantity}
+                  onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-xs font-bold text-white"
+                />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <Button
+                  type="button"
+                  onClick={() => setEditListingModal(null)}
+                  variant="ghost"
+                  className="flex-1 bg-slate-800 text-slate-300 font-bold py-3 rounded-xl text-xs"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={submittingEdit}
+                  className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black py-3 rounded-xl text-xs uppercase"
+                >
+                  {submittingEdit ? "Saving..." : "Save Changes"}
                 </Button>
               </div>
             </form>

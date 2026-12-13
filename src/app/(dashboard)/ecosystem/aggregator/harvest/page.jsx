@@ -17,6 +17,7 @@ export default function FarmerHarvestPage() {
   const [sourceType, setSourceType] = useState("individual");
   const [selectedClusterId, setSelectedClusterId] = useState("");
   const [farmerCount, setFarmerCount] = useState(1);
+  const [wantsInsurance, setWantsInsurance] = useState(false);
 
   const fetchBatches = async () => {
     try {
@@ -53,7 +54,8 @@ export default function FarmerHarvestPage() {
           produces,
           source_type: sourceType,
           cluster_id: sourceType === "cluster_aggregation" ? selectedClusterId : null,
-          farmer_count: sourceType === "cluster_aggregation" ? parseInt(farmerCount) || 1 : 1
+          farmer_count: sourceType === "cluster_aggregation" ? parseInt(farmerCount) || 1 : 1,
+          wants_insurance: wantsInsurance
         }),
       });
       const data = await res.json();
@@ -63,6 +65,7 @@ export default function FarmerHarvestPage() {
         setProduces([{ crop: "Maize", quantity_mt: "", location: "" }]);
         setSourceType("individual");
         setSelectedClusterId("");
+        setWantsInsurance(false);
         fetchBatches();
       } else {
         toast.error(data.error || "Failed to declare harvest");
@@ -92,6 +95,25 @@ export default function FarmerHarvestPage() {
       }
     } catch (error) {
       toast.error("Failed to accept insurance");
+    }
+  };
+
+  const toggleInsuranceRequest = async (batch_id, enabled) => {
+    try {
+      const res = await fetch(`/api/proxy/vendor/commodity-operations/harvest/${batch_id}/request-insurance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(data.message || "Insurance request updated");
+        fetchBatches();
+      } else {
+        toast.error(data.error || "Failed to update insurance request");
+      }
+    } catch {
+      toast.error("Failed to update insurance request");
     }
   };
 
@@ -158,6 +180,11 @@ export default function FarmerHarvestPage() {
                     <span className="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-700">
                       {batch.status.replace("_", " ").toUpperCase()}
                     </span>
+                    {batch.nwr_number && (
+                      <span className="px-2 py-1 text-xs font-mono font-bold rounded-full bg-indigo-100 text-indigo-800">
+                        e-NWR: {batch.nwr_number}
+                      </span>
+                    )}
                     {batch.insurance_status === 'active' && (
                       <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-700 flex items-center gap-1">
                         <ShieldCheck className="w-3 h-3" /> Insured
@@ -199,6 +226,14 @@ export default function FarmerHarvestPage() {
                       className="px-4 py-2 bg-green-600 text-white text-sm font-bold rounded-lg hover:bg-green-700"
                     >
                       Accept Insurance Quote
+                    </button>
+                  )}
+                  {batch.status === 'stored' && batch.insurance_status !== 'active' && batch.insurance_status !== 'quoted' && (
+                    <button
+                      onClick={() => toggleInsuranceRequest(batch.batch_id, !(batch.insurance_enabled || batch.wants_insurance))}
+                      className="px-3 py-2 border border-teal-600 text-teal-700 dark:text-teal-300 text-xs font-bold rounded-lg hover:bg-teal-50 dark:hover:bg-teal-950/30"
+                    >
+                      {batch.insurance_enabled || batch.wants_insurance ? "Cancel Insurance Request" : "Request Insurance (Optional)"}
                     </button>
                   )}
                 </div>
@@ -360,6 +395,21 @@ export default function FarmerHarvestPage() {
               >
                 <Plus className="w-4 h-4" /> Add another crop
               </button>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-teal-50 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800 cursor-pointer text-xs">
+                <input
+                  type="checkbox"
+                  checked={wantsInsurance}
+                  onChange={(e) => setWantsInsurance(e.target.checked)}
+                  className="mt-0.5 accent-teal-600"
+                />
+                <span>
+                  <strong className="block text-teal-900 dark:text-teal-200">
+                    Insure this produce after e-NWR issuance (Optional)
+                  </strong>
+                  Request quotes from verified agricultural insurers once storage verifies intake and issues e-NWR.
+                </span>
+              </label>
               
               <div className="flex gap-3 justify-end mt-6">
                 <button

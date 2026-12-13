@@ -87,7 +87,7 @@ function SalesLayoutInner({ children }) {
       icon: <Truck className="w-4 h-4" />,
     },
     {
-      label: "Warehouse",
+      label: "Storage Inventory",
       href: "/ecosystem/sales-&-distribution/warehouse",
       icon: <Warehouse className="w-4 h-4" />,
     },
