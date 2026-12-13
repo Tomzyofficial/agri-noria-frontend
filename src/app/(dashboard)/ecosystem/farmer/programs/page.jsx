@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { FaSeedling, FaSpinner } from "react-icons/fa6";
 import { useFarmerData } from "../useFarmerData";
+import ProgramParticipationHistory from "@/components/ProgramParticipationHistory";
 
 export default function EnrolledProgramsPage() {
   const {
@@ -151,6 +152,9 @@ export default function EnrolledProgramsPage() {
           </div>
         </div>
       </div>
+
+      {/* Programme participation history (no financial data) */}
+      <ProgramParticipationHistory title="My Programme History" />
 
       {/* ========================================================================= */}
       {/* SECTION 1: ENROLLED PROGRAM (OR NEAT EMPTY STATE WITHOUT REDIRECT BUTTON) */}

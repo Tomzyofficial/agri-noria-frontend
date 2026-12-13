@@ -3,8 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { 
    Briefcase, Globe, Users, CheckCircle2, DollarSign, Package, X, Plus, Check, Loader2,
    Sliders, Settings, MapPin, Target, ShieldCheck, FileText, AlertTriangle, Layers,
-   Rocket, PauseCircle, Eye, EyeOff, Clock, AlertCircle, CalendarPlus, Calendar, Sparkles, Trash2
+   Rocket, PauseCircle, Eye, EyeOff, Clock, AlertCircle, CalendarPlus, Calendar, Sparkles, Trash2, History
 } from "lucide-react";
+import ProgramAuditModal from "@/components/ProgramAuditModal";
+import ProgramParticipationHistory from "@/components/ProgramParticipationHistory";
 import { useProgramData } from "../useProgramData";
 import Link from "next/link";
 import { useState } from "react";
@@ -24,6 +26,7 @@ export default function EcosystemProgramsPage() {
    const isSupervisor = (userRole || "").toLowerCase().includes("supervisor");
    const isDirector = (userRole || "").toLowerCase().includes("director") || (!isSupervisor && ((userRole || "").toLowerCase() === "program director" || (userRole || "").toLowerCase() === "director"));
    const [enrollingId, setEnrollingId] = useState(null);
+   const [auditProgram, setAuditProgram] = useState(null);
    const [confirmingEnrollProgram, setConfirmingEnrollProgram] = useState(null);
    const [isTogglingStatus, setIsTogglingStatus] = useState(null);
 
@@ -461,6 +464,16 @@ export default function EcosystemProgramsPage() {
             )}
          </div>
 
+         {isSupervisor && <ProgramParticipationHistory title="My Cluster's Programme History" />}
+
+         {auditProgram && (
+            <ProgramAuditModal
+               programId={auditProgram.id}
+               programName={auditProgram.name}
+               onClose={() => setAuditProgram(null)}
+            />
+         )}
+
          <div className="w-full space-y-6">
             {programs.length === 0 ? (
                <Card className="w-full border-none shadow-xl bg-white dark:bg-gray-950 p-12 text-center rounded-3xl">
@@ -713,6 +726,15 @@ export default function EcosystemProgramsPage() {
                                     >
                                        <Users size={14} /> Assign Field Officers
                                     </Link>
+
+                                    {currentUserId && [prog.program_director_id, prog.created_by].some((uid) => uid && String(uid) === String(currentUserId)) && (
+                                       <button
+                                          onClick={() => setAuditProgram(prog)}
+                                          className="py-2.5 px-5 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer"
+                                       >
+                                          <History size={14} /> History & Audit
+                                       </button>
+                                    )}
                                  </div>
                               )}
 

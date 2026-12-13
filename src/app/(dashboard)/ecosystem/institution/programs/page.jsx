@@ -7,8 +7,9 @@ import {
    Search, Filter, ChevronRight, Edit3, Loader2,
    CheckCircle2, Clock, AlertCircle, Coins, Wallet, ArrowUpRight,
    Users, Check, X, ShieldCheck, UserCheck, Key, Copy, Mail, Eye, EyeOff,
-   RefreshCw
+   RefreshCw, History
 } from "lucide-react";
+import ProgramAuditModal from "@/components/ProgramAuditModal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -48,6 +49,7 @@ export default function ProgramsPage() {
    });
    const [credentialModalData, setCredentialModalData] = useState(null);
    const [selectedProgramDetails, setSelectedProgramDetails] = useState(null);
+   const [auditProgram, setAuditProgram] = useState(null);
    const [showPassword, setShowPassword] = useState(false);
    const [isResettingPassword, setIsResettingPassword] = useState(false);
    const [newPasswordInput, setNewPasswordInput] = useState("");
@@ -761,6 +763,17 @@ export default function ProgramsPage() {
                                        >
                                           <Eye className="w-3.5 h-3.5" /> Details
                                        </Button>
+                                       {currentUser?.id && [program.created_by, program.program_director_id].some((uid) => uid && String(uid) === String(currentUser.id)) && (
+                                          <Button
+                                             type="button"
+                                             onClick={() => setAuditProgram(program)}
+                                             size="sm"
+                                             className="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                                             title="Programme history & audit"
+                                          >
+                                             <History className="w-3.5 h-3.5" /> History
+                                          </Button>
+                                       )}
                                        {!isBankUser && (
                                           <Button
                                              type="button"
@@ -1802,6 +1815,14 @@ export default function ProgramsPage() {
                   </div>
                </div>
             </div>
+         )}
+
+         {auditProgram && (
+            <ProgramAuditModal
+               programId={auditProgram.id}
+               programName={auditProgram.name}
+               onClose={() => setAuditProgram(null)}
+            />
          )}
       </div>
    );
