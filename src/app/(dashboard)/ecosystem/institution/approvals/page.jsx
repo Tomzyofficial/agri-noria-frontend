@@ -584,8 +584,13 @@ export default function FinanceApprovalsPage() {
                       </p>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-xs">
                         <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950">
-                          <span className="text-[10px] font-bold uppercase text-slate-400 block">Escrow Pool</span>
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block">Repayment Pool</span>
                           <span className="font-black text-slate-900 dark:text-white">₦{parseFloat(s.total_escrow_pool || 0).toLocaleString()}</span>
+                          {s.pool_breakdown && (
+                            <span className="block text-[9px] font-semibold text-slate-400 mt-0.5">
+                              Escrow ₦{Number(Math.max(s.pool_breakdown.sales_escrow + s.pool_breakdown.program_escrow + s.pool_breakdown.recovered_repayments, s.pool_breakdown.escrow_balance)).toLocaleString()} + Prog. wallet ₦{Number(s.pool_breakdown.program_wallet).toLocaleString()}
+                            </span>
+                          )}
                         </div>
                         <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/30">
                           <span className="text-[10px] font-bold uppercase text-blue-500 block">Bank Loan + {s.bank_interest_rate}% Int.</span>
@@ -600,6 +605,11 @@ export default function FinanceApprovalsPage() {
                           <span className="font-black text-emerald-700 dark:text-emerald-300">₦{parseFloat(s.institution_payout || 0).toLocaleString()}</span>
                         </div>
                       </div>
+                      {s.status !== "settled" && Number(s.shortfall) > 0 && (
+                        <p className="text-[11px] font-bold text-red-500 pt-1">
+                          Short ₦{Number(s.shortfall).toLocaleString()} to repay the bank — waiting for more sales to land in Escrow.
+                        </p>
+                      )}
                     </div>
                     {s.status !== "settled" && (
                       <Button
