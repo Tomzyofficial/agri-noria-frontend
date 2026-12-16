@@ -393,88 +393,240 @@ export default function SalesStorageInventoryPage() {
         </div>
       </div>
 
-      {/* Registered Storage Facilities Selector Strip */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
+      {/* Registered Storage Facilities Section */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-black text-white flex items-center gap-2">
-              <Warehouse className="w-5 h-5 text-amber-400" />
-              <span>Registered Storage Facilities ({storages.length})</span>
-            </h2>
-            <p className="text-xs text-slate-400">
-              Click any storage facility to inspect its stored e-NWR goods and live marketplace listings.
+            <div className="flex items-center gap-2.5">
+              <Warehouse className="w-5 h-5 text-amber-400 shrink-0" />
+              <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+                Registered Storage Facilities
+              </h2>
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-slate-800 text-slate-300 border border-slate-700">
+                {storages.length}
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              Select a storage facility below to filter its verified e-NWR goods and active marketplace listings.
             </p>
           </div>
-          {selectedFacilityId !== "all" && (
-            <button
-              type="button"
-              onClick={() => setSelectedFacilityId("all")}
-              className="text-xs font-bold text-amber-400 hover:text-amber-300 cursor-pointer"
-            >
-              Show All Storages
-            </button>
-          )}
+
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {selectedFacilityId === "all" ? (
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300">
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                <span>Viewing All Facilities</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSelectedFacilityId("all")}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition cursor-pointer"
+              >
+                <span>
+                  Filtered:{" "}
+                  <strong className="text-white">
+                    {storages.find((s) => String(s.id) === String(selectedFacilityId))?.name || "Facility"}
+                  </strong>
+                </span>
+                <span className="inline-flex items-center gap-1 pl-2 border-l border-emerald-500/30 text-amber-300 hover:text-amber-200">
+                  <X className="w-3.5 h-3.5" />
+                  <span>Show All</span>
+                </span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-stretch gap-3 overflow-x-auto pb-2">
-          <button
-            type="button"
-            onClick={() => setSelectedFacilityId("all")}
-            className={`min-w-[190px] text-left p-4 rounded-2xl border transition shrink-0 cursor-pointer ${
-              selectedFacilityId === "all"
-                ? "bg-amber-500/15 border-amber-500 text-white shadow-lg shadow-amber-500/10"
-                : "bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700"
+        {storages.length === 0 ? (
+          <div className="rounded-3xl bg-slate-900/50 border border-slate-800 p-10 text-center space-y-2">
+            <Warehouse className="w-10 h-10 text-slate-600 mx-auto" />
+            <h3 className="text-sm font-black text-slate-300">No Approved Storage Facilities Registered</h3>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Verified partner storage hubs will appear here automatically once onboarded and approved.
+            </p>
+          </div>
+        ) : (
+          <div
+            className={`grid gap-5 ${
+              storages.length === 1
+                ? "grid-cols-1 lg:grid-cols-2"
+                : storages.length === 2
+                ? "grid-cols-1 md:grid-cols-2"
+                : "grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
             }`}
           >
-            <p className="text-[10px] font-black uppercase tracking-wider text-amber-400">All Network Nodes</p>
-            <p className="font-black text-base mt-1">All Storages ({storages.length})</p>
-            <p className="text-xs text-slate-400 mt-2">{kpis.totalStoredMt} MT stored total</p>
-          </button>
+            {storages.map((fac) => {
+              const selected = String(selectedFacilityId) === String(fac.id);
+              const thumbUrl = Array.isArray(fac.image) && fac.image.length > 0 ? fac.image[0] : null;
+              const commodities = Array.isArray(fac.stored_commodities)
+                ? fac.stored_commodities.filter(Boolean)
+                : [];
+              const utilPct = Math.min(100, Math.max(0, Number(fac.utilization_pct || 0)));
 
-          {storages.map((fac) => {
-            const selected = String(selectedFacilityId) === String(fac.id);
-            return (
-              <button
-                key={fac.id}
-                type="button"
-                onClick={() => setSelectedFacilityId(fac.id)}
-                className={`min-w-[260px] max-w-[300px] text-left p-4 rounded-2xl border transition shrink-0 space-y-2 cursor-pointer ${
-                  selected
-                    ? "bg-emerald-500/15 border-emerald-500 text-white shadow-lg shadow-emerald-500/10"
-                    : "bg-slate-900/80 border-slate-800 text-slate-200 hover:border-slate-700"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-400 truncate">
-                      {fac.storage_type || "Storage Facility"}
-                    </p>
-                    <h4 className="font-black text-sm text-white truncate">{fac.name}</h4>
+              return (
+                <div
+                  key={fac.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedFacilityId(selected ? "all" : fac.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedFacilityId(selected ? "all" : fac.id);
+                    }
+                  }}
+                  className={`group rounded-3xl border p-5 sm:p-6 transition-all duration-200 cursor-pointer flex flex-col justify-between space-y-4 ${
+                    selected
+                      ? "bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/50 border-emerald-500 shadow-xl shadow-emerald-500/10 ring-1 ring-emerald-500/40"
+                      : "bg-slate-900/85 border-slate-800 hover:border-slate-700 hover:bg-slate-900 shadow-lg"
+                  }`}
+                >
+                  <div className="space-y-4">
+                    {/* Header Row */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        {thumbUrl ? (
+                          <img
+                            src={thumbUrl}
+                            alt={fac.name}
+                            className="w-12 h-12 rounded-2xl object-cover border border-slate-700/80 shrink-0"
+                          />
+                        ) : (
+                          <div
+                            className={`w-12 h-12 rounded-2xl flex items-center justify-center border shrink-0 transition-colors ${
+                              selected
+                                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                                : "bg-amber-500/10 text-amber-400 border-amber-500/25 group-hover:bg-amber-500/20"
+                            }`}
+                          >
+                            <Warehouse className="w-5 h-5" />
+                          </div>
+                        )}
+
+                        <div className="min-w-0">
+                          <span className="inline-block text-[10px] font-black uppercase tracking-wider text-emerald-400">
+                            {fac.storage_type || "Storage Facility"}
+                          </span>
+                          <h3 className="text-base sm:text-lg font-black text-white tracking-tight truncate mt-0.5">
+                            {fac.name}
+                          </h3>
+                          <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5 truncate">
+                            <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span className="truncate">{fac.location || fac.state || "Nigeria"}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {selected ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500 text-slate-950 shrink-0">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>Selected</span>
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-800/90 text-slate-400 border border-slate-700 group-hover:border-emerald-500/40 group-hover:text-emerald-300 transition shrink-0">
+                          Inspect
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Capacity Utilization Bar */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-400 font-semibold">
+                          Capacity: <strong className="text-slate-200">{Number(fac.total_capacity_mt || 0).toLocaleString()} MT</strong>
+                        </span>
+                        <span className="font-black text-emerald-400">{utilPct}% Utilized</span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                          style={{ width: `${utilPct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* 3-Column Metrics Strip */}
+                    <div className="grid grid-cols-3 gap-2.5 bg-slate-950/60 rounded-2xl p-3 border border-slate-800/80">
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                          Stored (e-NWR)
+                        </p>
+                        <p className="text-sm font-black text-emerald-400 mt-0.5">
+                          {Number(fac.stored_volume_mt || 0).toLocaleString()} MT
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {fac.stored_batches_count || 0} {Number(fac.stored_batches_count) === 1 ? "batch" : "batches"}
+                        </p>
+                      </div>
+                      <div className="border-x border-slate-800/80 px-2.5">
+                        <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                          Listed
+                        </p>
+                        <p className="text-sm font-black text-amber-400 mt-0.5">
+                          {Number(fac.listed_volume_mt || 0).toLocaleString()} MT
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {fac.listed_count || 0} active
+                        </p>
+                      </div>
+                      <div className="pl-1">
+                        <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                          Unlisted
+                        </p>
+                        <p className="text-sm font-black text-purple-300 mt-0.5">
+                          {Number(fac.unlisted_volume_mt || 0).toLocaleString()} MT
+                        </p>
+                        <p className="text-[10px] text-slate-500">Ready to price</p>
+                      </div>
+                    </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 shrink-0">
-                    {fac.utilization_pct || 0}%
-                  </span>
+
+                  {/* Footer: Commodity Tags & Operator Contact */}
+                  <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {commodities.length > 0 ? (
+                        commodities.map((c) => (
+                          <span
+                            key={c}
+                            className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-200 border border-slate-700 font-bold text-[10px]"
+                          >
+                            {c}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-slate-500 italic">No active crops stored</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-3 text-slate-400">
+                      {fac.operator_phone && (
+                        <a
+                          href={`tel:${fac.operator_phone}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 hover:text-emerald-400 transition"
+                        >
+                          <Phone className="w-3 h-3" />
+                          <span>{fac.operator_phone}</span>
+                        </a>
+                      )}
+                      {fac.operator_email && (
+                        <a
+                          href={`mailto:${fac.operator_email}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 hover:text-blue-400 transition truncate max-w-[160px]"
+                        >
+                          <Mail className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{fac.operator_email}</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
                 </div>
-
-                <p className="text-[11px] text-slate-400 flex items-center gap-1 truncate">
-                  <MapPin className="w-3 h-3 text-amber-400 shrink-0" />
-                  <span className="truncate">{fac.location || fac.state || "Nigeria"}</span>
-                </p>
-
-                <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800">
-                  <span className="text-emerald-400 font-bold">{fac.stored_volume_mt} MT stored</span>
-                  <span className="text-amber-400 font-bold">{fac.listed_volume_mt} MT listed</span>
-                </div>
-
-                {(fac.operator_phone || fac.operator_email) && (
-                  <p className="text-[10px] text-slate-500 truncate">
-                    {fac.operator_phone || fac.operator_email}
-                  </p>
-                )}
-              </button>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Tabs + Filters Bar */}
